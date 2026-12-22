@@ -12,7 +12,15 @@ Nexo es una red privada construida con React, Clerk y Neon. Cada persona puede i
 - Una sola conexión visual por pareja de personas. Si también existe enrolamiento, se conserva una única flecha.
 - Directorio con los perfiles guardados en Neon. Los perfiles de ejemplo con prefijo `demo_` quedan ocultos.
 - Chats por promoción e interés con notificaciones y lecturas privadas. La aplicación consulta los mensajes cada 2,5 segundos mientras la pestaña está visible y la ventana tiene el foco. Al volver, consulta de inmediato.
-- Enlace navideño opcional al crear o editar el perfil. También puedes añadirlo o actualizarlo desde el botón de Navidad de la barra superior. Puedes crear tu árbol en [Abeto](https://abeto.app/) y pegar el enlace para compartir. «Omitir» cierra el aviso hasta la próxima recarga. Solo al marcar «No volver a mostrar» se guarda la preferencia privada en Neon.
+- Desde **Navidad** en la barra superior puedes guardar el código público del árbol de [Abeto](https://abeto.app/) o su enlace, y opcionalmente el código de acceso privado. «Omitir» cierra el aviso hasta la próxima recarga. Solo al marcar «No volver a mostrar» se guarda la preferencia privada en Neon.
+
+## Códigos de Abeto
+
+El código del árbol genera el enlace que aparece en tu perfil. También puedes pegarlo en el campo público del editor. El código de acceso va únicamente en **Navidad → Código de acceso**. Para abrir tu árbol, consulta o copia el código privado y usa **Entrar a mi árbol**. Abeto te pedirá ambos códigos. Conserva una copia privada, ya que Nexo solo valida el formato.
+
+La [migración 002](neon/migrations/002_abeto_access.sql) guarda el acceso cifrado con pgcrypto en un esquema privado. La clave se genera en esa misma base de datos. Los administradores con privilegios de propietario de la base pueden descifrarlo. Los miembros de Nexo solo pueden consultar sus propios códigos. El cliente pide el secreto únicamente al pulsar mostrar o copiar. Nunca se incluye en el enlace, el perfil ni el almacenamiento local.
+
+Si cambias el enlace, cada código queda asociado a su árbol original. Para quitar un acceso guardado, selecciona ese árbol, pulsa **Quitar de Nexo** y guarda los cambios. Eliminar el perfil elimina también sus códigos. Para probar los permisos en una rama de Neon ejecuta [tests/abeto-access.sql](tests/abeto-access.sql), que revierte sus datos de prueba.
 
 ## Desarrollo local
 
@@ -28,7 +36,7 @@ Las variables `VITE_` llegan al navegador. Nunca pongas en ellas una contraseña
 
 ## Activar o desactivar Navidad
 
-Al desactivar Navidad se ocultan la decoración, el botón de la barra superior, los árboles de los perfiles, el aviso y los campos navideños. Los enlaces y las preferencias se conservan en Neon.
+Al desactivar Navidad se ocultan la decoración, el botón de la barra superior, los árboles de los perfiles, el aviso y los campos navideños. Los enlaces, los códigos privados y las preferencias se conservan en Neon.
 
 En **GitHub Pages**, el cambio se aplica al publicar una nueva versión.
 

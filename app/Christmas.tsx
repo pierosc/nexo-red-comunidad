@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Copy, Link2, Pencil, Plus, X } from "lucide-react";
-import { christmasUrl, christmasUrlError, saveChristmasChoice, shouldPromptForChristmas } from "./holiday";
+import { ArrowUpRight, Check, Copy, Eye, EyeOff, Link2, LockKeyhole, Pencil, Plus, X } from "lucide-react";
+import {
+  abetoTreeCode, christmasUrl, christmasUrlError, hasTreeAccess, readTreeAccess,
+  saveChristmasChoice, shouldPromptForChristmas, treeInputUrl,
+} from "./holiday";
 import type { NexoClient } from "./neon";
 import "./christmas.css";
 
@@ -42,17 +45,17 @@ export function ChristmasNavButton({ hasLink, saved, onOpen }: {
 }) {
   const action = hasLink ? "Actualizar" : "Añadir";
   const Icon = hasLink ? Pencil : Plus;
-  const label = action + " mi enlace de Navidad";
+  const label = action + " mi árbol y mis códigos de Navidad";
   return (
     <div className="christmas-nav">
       <button type="button" className="christmas-nav-button" aria-label={label} title={label}
         aria-haspopup="dialog" onClick={onOpen}>
         <Tree />
-        <span>Navidad<small>{action} enlace</small></span>
+        <span>Navidad<small>{hasLink ? "Mis códigos" : "Añadir árbol"}</small></span>
         <Icon className="christmas-nav-icon" size={15} aria-hidden="true" />
       </button>
       <span className="christmas-saved" role="status">
-        {saved && <><Check size={16} aria-hidden="true" /> Enlace guardado</>}
+        {saved && <><Check size={16} aria-hidden="true" /> Cambios guardados</>}
       </span>
     </div>
   );
@@ -90,7 +93,7 @@ function ChristmasDialog({ title, children, onDismiss, busy = false }: {
   );
 }
 
-function ChristmasPreview({ name, url, onClose }: { name: string; url: string; onClose: () => void }) {
+function ChristmasPreview({ name, url, onClose, onManage }: { name: string; url: string; onClose: () => void; onManage?: () => void }) {
   const [copyState, setCopyState] = useState("Copiar enlace");
   async function copy() {
     try {
@@ -104,6 +107,11 @@ function ChristmasPreview({ name, url, onClose }: { name: string; url: string; o
     <ChristmasDialog title="Enlace de Navidad" onDismiss={onClose}>
       <p>{name} compartió este enlace con la comunidad.</p>
       <div className="christmas-address">{url}</div>
+      {onManage && (
+        <button className="christmas-manage" type="button" onClick={() => { onClose(); onManage(); }}>
+          <LockKeyhole size={15} aria-hidden="true" /> Gestionar mi árbol y mis códigos
+        </button>
+      )}
       <div className="christmas-actions">
         <button type="button" onClick={copy} aria-live="polite">
           {copyState === "Copiado" ? <Check size={16} /> : <Copy size={16} />}{copyState}
@@ -139,7 +147,7 @@ export function ProfileName({ as: Heading, name, link, onAdd }: {
           </button>
         )}
       </header>
-      {url && preview && <ChristmasPreview name={name} url={url} onClose={() => setPreview(false)} />}
+      {url && preview && <ChristmasPreview name={name} url={url} onClose={() => setPreview(false)} onManage={onAdd} />}
     </>
   );
 }
@@ -150,7 +158,7 @@ function AbetoGuide() {
       Crea tu árbol en{" "}
       <a className="abeto-link" href="https://abeto.app/" target="_blank" rel="noopener noreferrer">
         abeto.app<ArrowUpRight size={14} aria-hidden="true" />
-      </a>, copia el enlace y pégalo aquí para compartirlo con la comunidad.
+      </a> y pega aquí el código del árbol o su enlace.
     </>
   );
 }
@@ -161,15 +169,157 @@ export function ChristmasField({ value, onChange }: { value?: string | null; onC
   if (!enabled) return null;
   return (
     <div className="field field-wide christmas-field">
-      <span><label htmlFor={inputId}>Enlace de Navidad (opcional)</label></span>
-      <input id={inputId} inputMode="url" autoComplete="url" maxLength={2048} value={value ?? ""}
-        placeholder="https://abeto.app/a/…" onChange={(event) => {
+      <span><label htmlFor={inputId}>Código del árbol o enlace de Navidad (opcional)</label></span>
+      <input id={inputId} autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} value={value ?? ""}
+        placeholder="6 caracteres o enlace público" onChange={(event) => {
           const input = event.currentTarget;
-          input.setCustomValidity(input.value.trim() && !christmasUrl(input.value) ? christmasUrlError : "");
+          input.setCustomValidity(input.value.trim() && !treeInputUrl(input.value) ? christmasUrlError : "");
           onChange(input.value);
         }} />
-      <small><AbetoGuide /> Deja el campo vacío para quitarlo.</small>
+      <small><AbetoGuide /> La comunidad verá este enlace. Déjalo vacío para quitarlo. Guarda tu acceso privado desde el botón de Navidad de la barra superior.</small>
     </div>
+  );
+}
+
+function SavedAccess({ client, treeCode, disabled }: { client: NexoClient; treeCode: string; disabled: boolean }) {
+  const [revealed, setRevealed] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    function hide() {
+      if (document.hidden) {
+        pending.current?.abort();
+        setRevealed("");
+        setLoading(false);
+      }
+    }
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      pending.current?.abort();
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, []);
+  useEffect(() => {
+    if (!revealed) return;
+    const id = setTimeout(() => setRevealed(""), 30000);
+    return () => clearTimeout(id);
+  }, [revealed]);
+
+  async function showOrCopyCode(copy: boolean) {
+    setNotice("");
+    if (revealed && !copy) { setRevealed(""); return; }
+    const request = new AbortController();
+    pending.current = request;
+    setLoading(true);
+    try {
+      const code = revealed || await readTreeAccess(client, treeCode, request.signal);
+      if (request.signal.aborted || document.hidden) return;
+      if (copy) {
+        await navigator.clipboard.writeText(code);
+        setNotice("Código de acceso copiado.");
+      } else setRevealed(code);
+    } catch {
+      setNotice(copy ? "No se pudo copiar. Usa el botón para verlo." : "No pudimos mostrar el código. Vuelve a intentarlo.");
+    } finally {
+      if (!request.signal.aborted) setLoading(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="tree-saved-access">
+        <code>{revealed || "••••-••••"}</code>
+        <button type="button" disabled={disabled || loading} aria-label={revealed ? "Ocultar código de acceso" : "Mostrar código de acceso"}
+          onClick={() => void showOrCopyCode(false)}>{revealed ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+        <button type="button" disabled={disabled || loading} aria-label="Copiar código de acceso" onClick={() => void showOrCopyCode(true)}>
+          <Copy size={17} /> Copiar
+        </button>
+      </div>
+      <small role="status">{loading ? "Consultando…" : notice}</small>
+    </>
+  );
+}
+
+type AccessDraft = { value: string; remove: boolean };
+const blankAccess: AccessDraft = { value: "", remove: false };
+
+function TreeAccess({ client, treeCode, existing, busy, access, onChange }: {
+  client: NexoClient;
+  treeCode: string | null;
+  existing: boolean;
+  busy: boolean;
+  access: AccessDraft;
+  onChange: (access: AccessDraft) => void;
+}) {
+  const [status, setStatus] = useState<"checking" | "saved" | "empty" | "error">(existing ? "checking" : "empty");
+  const [replace, setReplace] = useState(false);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!existing || !treeCode) return;
+    const request = new AbortController();
+    void hasTreeAccess(client, treeCode, request.signal)
+      .then((ok) => { if (!request.signal.aborted) setStatus(ok ? "saved" : "empty"); })
+      .catch(() => { if (!request.signal.aborted) setStatus("error"); });
+    return () => request.abort();
+  }, [client, treeCode, existing]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const hide = () => setVisible(false);
+    const id = setTimeout(hide, 30000);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [visible]);
+
+  const entering = status === "empty" || replace;
+  return (
+    <fieldset className="tree-private" disabled={busy}>
+      <legend><LockKeyhole size={14} aria-hidden="true" /> Código de acceso <span>Solo para ti</span></legend>
+      {status === "checking" && <small role="status">Comprobando si tienes un código guardado…</small>}
+      {status === "error" && <small role="alert">No pudimos comprobar tu acceso privado. Vuelve a abrir Navidad para gestionarlo.</small>}
+      {entering && (
+        <>
+          <div className="christmas-input">
+            <input type={visible ? "text" : "password"} aria-label="Código de acceso privado"
+              autoComplete="new-password" autoCapitalize="none" spellCheck={false} placeholder="XXXX-XXXX" disabled={!treeCode}
+              value={access.value} maxLength={24} onChange={event => onChange({ value: event.target.value, remove: false })} />
+            <button type="button" disabled={!treeCode} aria-label={visible ? "Ocultar código de acceso" : "Mostrar código de acceso"}
+              onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+          </div>
+          <small>{!treeCode ? "Primero escribe el código de tu árbol de Abeto." : replace
+            ? "Al guardar, el nuevo código sustituirá al anterior."
+            : "Opcional. Guárdalo aquí para volver a entrar a tu árbol. No lo compartas."}</small>
+        </>
+      )}
+      {status === "saved" && (
+        <>
+          {access.remove ? (
+            <small role="alert">Al guardar, se borrará tu acceso de Nexo. Conserva una copia antes de quitarlo.</small>
+          ) : !replace && treeCode && <SavedAccess client={client} treeCode={treeCode} disabled={busy} />}
+          <div className="tree-private-actions">
+            {replace || access.remove ? (
+              <button type="button" onClick={() => { setReplace(false); setVisible(false); onChange(blankAccess); }}>Conservar código guardado</button>
+            ) : (
+              <>
+                <button type="button" onClick={() => setReplace(true)}>Cambiar código</button>
+                <button type="button" onClick={() => onChange({ value: "", remove: true })}>Quitar de Nexo</button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+      {treeCode && (
+        <small className="tree-login">
+          <a className="abeto-link" href="https://abeto.app/" target="_blank" rel="noopener noreferrer">
+            Entrar a mi árbol <ArrowUpRight size={14} aria-hidden="true" />
+          </a>{" "}En Abeto, elige abrir tu árbol e ingresa ambos códigos.
+        </small>
+      )}
+    </fieldset>
   );
 }
 
@@ -181,7 +331,11 @@ export function ChristmasPrompt({ client, profileId, manual, initialUrl, onDone 
   onDone: (url: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(initialUrl ?? "");
+  const initialTree = abetoTreeCode(initialUrl);
+  const [value, setValue] = useState(initialTree ?? initialUrl ?? "");
+  const [access, setAccess] = useState<AccessDraft>(blankAccess);
+  const treeCode = abetoTreeCode(value);
+  const publicUrl = treeInputUrl(value);
   const [hide, setHide] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -197,14 +351,14 @@ export function ChristmasPrompt({ client, profileId, manual, initialUrl, onDone 
 
   async function finish(skip: boolean) {
     if (busy) return;
-    const url = skip ? null : christmasUrl(value);
+    const url = skip ? null : publicUrl;
     if (!skip && !url) {
       setError(christmasUrlError);
       return;
     }
     setBusy(true);
     try {
-      await saveChristmasChoice(client, profileId, url, hide);
+      await saveChristmasChoice(client, profileId, url, hide, skip ? blankAccess : access);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos guardar los cambios.");
       setBusy(false);
@@ -215,14 +369,28 @@ export function ChristmasPrompt({ client, profileId, manual, initialUrl, onDone 
 
   if (!open && !manual) return null;
   return (
-    <ChristmasDialog title={initialUrl ? "Actualiza tu enlace" : "Tu enlace de Navidad"} busy={busy} onDismiss={() => void finish(true)}>
-      <p>{initialUrl ? "Este es el enlace que aparece en tu perfil. " : !manual && "Aún no tienes un enlace navideño. "}<AbetoGuide /></p>
-      <form onSubmit={(event) => { event.preventDefault(); void finish(false); }}>
-        <label className="christmas-input">
-          <Link2 size={18} aria-hidden="true" />
-          <input aria-label="Enlace de Navidad" placeholder="https://abeto.app/a/…" inputMode="url"
-            maxLength={2048} disabled={busy} value={value} onChange={(event) => { setValue(event.target.value); setError(""); }} />
+    <ChristmasDialog title="Mi árbol de Navidad" busy={busy} onDismiss={() => void finish(true)}>
+      <p>{initialTree ? "Solo el enlace del árbol aparece en tu perfil." : <>{!manual && "Aún no tienes un enlace navideño. "}<AbetoGuide /></>}</p>
+      <form autoComplete="off" onSubmit={(event) => { event.preventDefault(); void finish(false); }}>
+        <label className="tree-public">
+          Código del árbol o enlace
+          <span className="christmas-input">
+            <Link2 size={18} aria-hidden="true" />
+            <input placeholder="6 caracteres o enlace público" autoCapitalize="none" autoComplete="off" spellCheck={false}
+              maxLength={2048} disabled={busy} value={value} onChange={(event) => {
+                const next = event.target.value;
+                if (abetoTreeCode(next) !== treeCode) setAccess(blankAccess);
+                setValue(next);
+                setError("");
+              }} />
+          </span>
         </label>
+        <small className="tree-share-hint">
+          {publicUrl ? <>La comunidad verá <a className="abeto-link" href={publicUrl} target="_blank" rel="noopener noreferrer ugc">{publicUrl}<ArrowUpRight size={14} aria-hidden="true" /></a></>
+            : "Este código se comparte. No pegues aquí tu código de acceso."}
+        </small>
+        <TreeAccess key={treeCode ?? "new"} client={client} treeCode={treeCode} existing={Boolean(treeCode && treeCode === initialTree)}
+          access={access} onChange={(next) => { setAccess(next); setError(""); }} busy={busy} />
         {error && <p className="christmas-error" role="alert">{error}</p>}
         {!manual && (
           <>
@@ -238,7 +406,7 @@ export function ChristmasPrompt({ client, profileId, manual, initialUrl, onDone 
         <div className="christmas-actions">
           <button type="button" disabled={busy} onClick={() => void finish(true)}>{manual ? "Cancelar" : "Omitir"}</button>
           <button type="submit" className="christmas-primary" disabled={busy}>
-            {busy ? "Guardando…" : initialUrl ? "Actualizar enlace" : "Guardar enlace"}
+            {busy ? "Guardando…" : initialUrl ? "Guardar cambios" : "Guardar árbol"}
           </button>
         </div>
       </form>

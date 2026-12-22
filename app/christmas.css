@@ -383,6 +383,104 @@ header.profile-name :is(h1, h2) {
   outline: 0;
 }
 .christmas-input input:focus-visible { outline: none; }
+.christmas-dialog:has(.tree-public) { width: min(462px, calc(100vw - 28px)); }
+.christmas-dialog:has(.tree-public) .christmas-sky { height: 96px; }
+.christmas-dialog:has(.tree-public) .christmas-sky .christmas-tree { width: 77px; }
+.christmas-dialog:has(.tree-public) .christmas-content { padding-block: 20px; }
+.christmas-dialog:has(.tree-public) .christmas-content > p { margin: 7px 0 16px; }
+.christmas-dialog:has(.tree-public) .christmas-actions { margin-top: 17px; }
+.tree-public, .tree-private legend {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.tree-public { display: block; }
+.tree-public .christmas-input { margin-top: 6px; padding: 10px 12px; font-weight: 400; }
+.tree-share-hint, .tree-private small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.tree-share-hint .abeto-link { display: inline; white-space: normal; }
+.tree-share-hint svg { display: inline-block; vertical-align: text-bottom; }
+.tree-private {
+  border: 1px solid #38856a55;
+  border-radius: 12px;
+  background: #368a6810;
+  padding: 11px 14px 13px;
+  margin: 20px 0 0;
+  min-width: 0;
+}
+.tree-private legend { padding-inline: 5px; line-height: 1.6; }
+.tree-private legend svg { display: inline; vertical-align: -2px; color: #328266; }
+.tree-private legend span {
+  display: inline-block;
+  background: #d7eee1;
+  color: #10543f;
+  padding: 1px 7px;
+  margin-left: 4px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+.theme-dark .tree-private legend span { color: #b0f0d7; background: #1d493d; }
+.tree-private .christmas-input, .tree-saved-access {
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.tree-private .christmas-input input, .tree-saved-access code {
+  font-family: var(--font-geist-mono), monospace;
+  letter-spacing: .08em;
+  font-size: 17px;
+  flex: 1;
+  min-width: 0;
+}
+.tree-saved-access code { white-space: nowrap; }
+.tree-private button, .christmas-manage {
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 7px;
+  min-height: 34px;
+}
+.tree-private button:hover, .christmas-manage:hover { background: var(--sage-pale); }
+.tree-private .christmas-input button, .tree-saved-access button { min-width: 38px; min-height: 38px; }
+.tree-private-actions { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.tree-private-actions button { padding-inline: 2px; font-size: 12px; }
+.tree-private small:empty { display: none; }
+.tree-private .tree-login { padding-top: 9px; margin-top: 9px; border-top: 1px solid var(--line); }
+.christmas-manage { width: 100%; margin-top: 12px; border: 1px solid var(--line); }
+@media (max-height: 690px) {
+  .christmas-dialog:has(.tree-public) .christmas-sky { height: 61px; }
+  .christmas-dialog:has(.tree-public) .christmas-sky .christmas-tree { width: 49px; left: calc(50% - 30px); }
+  .christmas-dialog:has(.tree-public) .christmas-content { padding-block: 14px; }
+}
+@media (max-width: 380px) {
+  .tree-private { padding-inline: 9px; }
+  .tree-private legend { padding-inline: 2px; font-size: 13px; }
+  .tree-saved-access code { font-size: 15px; letter-spacing: .02em; }
+  .tree-saved-access { gap: 0; padding-inline: 7px 0; }
+  .tree-saved-access button { font-size: 12px; }
+}
+@media (max-width: 355px) {
+  .tree-saved-access button:last-child { font-size: 0; gap: 0; }
+  .christmas-dialog:has(.tree-public) .christmas-content h2 { font-size: 23px; }
+  .tree-private legend span { font-size: 10px; padding-inline: 4px; margin-left: 0; }
+}
 .christmas-choice { cursor: pointer; margin-top: 14px; color: var(--ink-soft); }
 .christmas-choice input { width: 16px; height: 16px; accent-color: #21745b; }
 .christmas-reminder {
