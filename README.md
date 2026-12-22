@@ -5,13 +5,14 @@ Nexo es una red privada construida con React, Clerk y Neon. Cada persona puede i
 ## Incluye
 
 - Autenticación con Clerk mediante modal de inicio de sesión.
-- Directorio con búsqueda y filtros por promoción.
+- Buscador global con sugerencias por nombre, promoción, ciudad y profesión. En cualquier vista puedes usar las flechas y Enter para abrir un perfil o ver las coincidencias en el directorio.
 - Perfiles con foto por URL, biografía, profesión, ciudad, país y fecha de nacimiento.
 - Relaciones de enrolamiento, familia, pareja, amistad, promoción, trabajo, mentoría y vínculos personalizados.
 - Hobbies seleccionables y personalizados, con una vista que agrupa a la comunidad por intereses compartidos.
 - Una sola conexión visual por pareja de personas. Si también existe enrolamiento, se conserva una única flecha.
 - Directorio con los perfiles guardados en Neon. Los perfiles de ejemplo con prefijo `demo_` quedan ocultos.
-- Chats por promoción e interés con notificaciones y lecturas privadas. La pestaña visible consulta los mensajes nuevos cada 5 segundos y vuelve a consultarlos al recuperar el foco.
+- Chats por promoción e interés con notificaciones y lecturas privadas. La aplicación consulta los mensajes cada 2,5 segundos mientras la pestaña está visible y la ventana tiene el foco. Al volver, consulta de inmediato.
+- Enlace navideño opcional al crear o editar el perfil. El árbol junto al nombre permite ver, copiar y abrir el enlace. «Omitir» descarta el aviso durante la sesión de Clerk y «No volver a mostrar» guarda una preferencia privada en Neon.
 
 ## Desarrollo local
 
@@ -28,12 +29,12 @@ Las variables `VITE_` llegan al navegador. Nunca pongas en ellas una contraseña
 
 1. En Clerk, conserva el identificador `sub` del token de sesión e incluye el campo fijo `"role": "authenticated"`. Si migras datos existentes, mantén la misma instancia de Clerk para conservar los identificadores de los miembros.
 2. Habilita [Neon Data API](https://neon.com/docs/data-api/get-started) para la rama y base deseadas. Elige autenticación externa con la URL de claves públicas de Clerk (`https://<dominio-de-clerk>/.well-known/jwks.json`). Expón únicamente `public` y desactiva los permisos automáticos.
-3. Ejecuta [neon/schema.sql](neon/schema.sql) una sola vez y actualiza la caché del esquema en Neon Data API. El archivo crea las tablas, índices, funciones y [políticas de acceso](https://neon.com/docs/data-api/access-control) sin incluir datos personales.
+3. Ejecuta [neon/schema.sql](neon/schema.sql) una sola vez y luego los archivos de [neon/migrations](neon/migrations) en orden numérico. En una base ya inicializada, aplica solo las migraciones pendientes. Actualiza la caché del esquema en Neon Data API. El esquema incluye las tablas, índices, funciones y [políticas de acceso](https://neon.com/docs/data-api/access-control).
 4. El cliente obtiene un token de Clerk en cada petición. Las políticas RLS permiten leer el directorio a los miembros y editar el perfil propio. Las funciones de enrolamiento, relaciones, mensajes y lecturas identifican al solicitante mediante `auth.user_id()`.
 
 ## Comprobación y publicación
 
-- `npm run test:client` comprueba el envío del token y la actualización del chat.
+- `npm run test:client` comprueba el envío del token, el chat, la búsqueda y el enlace de Navidad.
 - `npm test` ejecuta esas pruebas, compila la aplicación y verifica la portada.
 - `npm run lint` revisa el código.
 - `npm run build:pages` genera la versión estática en `dist-pages`.

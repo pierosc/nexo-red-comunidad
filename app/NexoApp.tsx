@@ -9,6 +9,10 @@ import {
   useUser,
 } from "@clerk/react";
 import { startMessagePolling } from "./messagePolling";
+import { PeopleSearch } from "./PeopleSearch";
+import { matchesProfile } from "./profileSearch";
+import { ChristmasField, ChristmasPrompt, ProfileName } from "./Christmas";
+import { christmasUrl, christmasUrlError } from "./holiday";
 import {
   createNexoClient,
   loadMessages,
@@ -184,6 +188,7 @@ export type Profile = {
   instagram_url?: string | null;
   phone?: string | null;
   facebook_url?: string | null;
+  christmas_url?: string | null;
   stretching?: string | null;
   hobbies?: string | null;
   hobbies_list?: string[] | null;
@@ -300,6 +305,7 @@ type ProfileDraft = Pick<
   | "instagram_url"
   | "phone"
   | "facebook_url"
+  | "christmas_url"
   | "stretching"
   | "hobbies"
   | "hobbies_list"
@@ -334,6 +340,7 @@ const emptyDraft: ProfileDraft = {
   instagram_url: "",
   phone: "",
   facebook_url: "",
+  christmas_url: "",
   stretching: "",
   hobbies: "",
   hobbies_list: [],
@@ -622,6 +629,8 @@ function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise
 
   const saveProfile = useCallback(
     async (draft: ProfileDraft, current?: Profile) => {
+      const link = christmasUrl(draft.christmas_url);
+      if (draft.christmas_url?.trim() && !link) throw new Error(christmasUrlError);
       const now = new Date().toISOString();
       const hobbies = normalizeHobbies(draft.hobbies_list ?? (draft.hobbies ?? "").split(/[,;\n]+/));
       const record: Profile = {
@@ -647,6 +656,7 @@ function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise
         instagram_url: normalizeInstagram(draft.instagram_url),
         phone: draft.phone?.trim() || null,
         facebook_url: normalizeFacebook(draft.facebook_url),
+        christmas_url: link,
         stretching: draft.stretching || null,
         hobbies: hobbies.join(", ") || null,
         hobbies_list: hobbies,
@@ -714,7 +724,13 @@ function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise
     setProfiles((previous) => previous.filter((profile) => profile.clerk_user_id !== userId));
   }, [client, userId]);
 
-  return { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile };
+  function updateChristmasLink(url: string) {
+    setProfiles((current) => current.map((profile) => profile.clerk_user_id === userId
+      ? { ...profile, christmas_url: url }
+      : profile));
+  }
+
+  return { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile, updateChristmasLink };
 }
 
 function communityChannelKey(type: CommunityChannelType, label: string) {
@@ -885,7 +901,7 @@ export default function NexoApp({ config }: { config: NexoConfig }) {
 }
 
 function ClerkExperience({ config }: { config: NexoConfig }) {
-  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  const { isLoaded, isSignedIn, userId, sessionId, getToken } = useAuth();
   const { user } = useUser();
 
   if (!isLoaded) return <LoadingScreen />;
@@ -911,7 +927,8 @@ function ClerkExperience({ config }: { config: NexoConfig }) {
 
   return (
     <Workspace
-      key={userId}
+      key={sessionId}
+      sessionId={sessionId}
       userId={userId}
       userName={user?.fullName ?? user?.firstName ?? "Miembro"}
       userImage={user?.imageUrl}
@@ -1043,6 +1060,7 @@ function Landing({ action }: { action: React.ReactNode }) {
 
 function Workspace({
   userId,
+  sessionId,
   userName,
   userImage,
   getToken,
@@ -1051,6 +1069,7 @@ function Workspace({
   onDeleteAccount,
 }: {
   userId: string;
+  sessionId: string;
   userName: string;
   userImage?: string;
   getToken: () => Promise<string | null>;
@@ -1058,12 +1077,13 @@ function Workspace({
   accountControl: React.ReactNode;
   onDeleteAccount?: () => Promise<void>;
 }) {
-  const { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile } = useProfiles(userId, config.neonDataApiUrl, getToken);
+  const { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile, updateChristmasLink } = useProfiles(userId, config.neonDataApiUrl, getToken);
   const [view, setView] = useState<View>("home");
   const [query, setQuery] = useState("");
   const [cohort, setCohort] = useState("Todas");
   const [selected, setSelected] = useState<Profile | null>(null);
   const [editing, setEditing] = useState(false);
+  const [addingChristmas, setAddingChristmas] = useState(false);
   const [addingConnection, setAddingConnection] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [activeCommunityChannel, setActiveCommunityChannel] = useState<CommunityChannel | null>(null);
@@ -1132,10 +1152,9 @@ function Workspace({
     () => ["Todas", ...Array.from(new Set(profiles.map((profile) => profile.cohort))).sort()],
     [profiles],
   );
-  const filtered = profiles.filter((profile) => {
-    const haystack = `${profile.full_name} ${profile.profession ?? ""} ${profile.city ?? ""} ${profile.cohort}`.toLowerCase();
-    return haystack.includes(query.toLowerCase()) && (cohort === "Todas" || profile.cohort === cohort);
-  });
+  const filtered = useMemo(() => profiles.filter((profile) =>
+    (cohort === "Todas" || profile.cohort === cohort) && matchesProfile(profile, query)
+  ), [profiles, query, cohort]);
 
   const navigate = (next: View) => {
     setView(next);
@@ -1197,10 +1216,14 @@ function Workspace({
             <span className="brand-mark">N</span>
             <PanelLeftOpen size={16} />
           </button>
-          <label className="global-search">
-            <Search size={18} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar personas, promociones..." />
-          </label>
+          <PeopleSearch
+            profiles={profiles}
+            value={query}
+            onChange={setQuery}
+            onOpen={setSelected}
+            onShowAll={() => { setCohort("Todas"); navigate("directory"); }}
+            renderAvatar={(person) => <Avatar profile={person} size="small" />}
+          />
           <div className="topbar-actions">
             <CommunityNotificationCenter notifications={community.notifications} profiles={profiles} onOpen={setActiveCommunityChannel} />
             <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Usar modo claro" : "Usar modo oscuro"} title={theme === "dark" ? "Modo claro" : "Modo oscuro"}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
@@ -1229,14 +1252,26 @@ function Workspace({
           )}
           {view === "connections" && <Connections profile={displayProfile} profiles={profiles} relationships={relationships} onOpen={setSelected} onOpenChannel={setActiveCommunityChannel} onAdd={() => setAddingConnection(true)} />}
           {view === "profile" && (
-            <MyProfile profile={displayProfile} profiles={profiles} relationships={relationships} onEdit={() => setEditing(true)} onOpen={setSelected} onDeleteRequest={onDeleteAccount ? () => setDeletingAccount(true) : undefined} />
+            <MyProfile profile={displayProfile} profiles={profiles} relationships={relationships} onEdit={() => setEditing(true)} onOpen={setSelected} onAddChristmas={() => setAddingChristmas(true)} onDeleteRequest={onDeleteAccount ? () => setDeletingAccount(true) : undefined} />
           )}
         </main>
       </div>
 
+      <ChristmasPrompt
+        client={client}
+        profileId={currentProfile.id}
+        sessionId={sessionId}
+        hasLink={Boolean(currentProfile.christmas_url)}
+        manual={addingChristmas}
+        onDone={(url) => {
+          if (url) updateChristmasLink(url);
+          setAddingChristmas(false);
+        }}
+      />
       {selected && (
         <ProfilePanel
-          profile={selected}
+          profile={selected.id === currentProfile.id ? currentProfile : selected}
+          onAddChristmas={() => setAddingChristmas(true)}
           profiles={profiles}
           relationships={relationships}
           isOwn={selected.clerk_user_id === userId}
@@ -2451,7 +2486,7 @@ function Connections({ profile, profiles, relationships, onOpen, onOpenChannel, 
   );
 }
 
-function MyProfile({ profile, profiles, relationships, onEdit, onOpen, onDeleteRequest }: { profile: Profile; profiles: Profile[]; relationships: ProfileRelationship[]; onEdit: () => void; onOpen: (profile: Profile) => void; onDeleteRequest?: () => void }) {
+function MyProfile({ profile, profiles, relationships, onEdit, onOpen, onDeleteRequest, onAddChristmas }: { profile: Profile; profiles: Profile[]; relationships: ProfileRelationship[]; onEdit: () => void; onOpen: (profile: Profile) => void; onDeleteRequest?: () => void; onAddChristmas: () => void }) {
   const mentor = profiles.find((person) => person.id === profile.enrolled_by_id);
   const enrolled = profiles.filter((person) => person.enrolled_by_id === profile.id);
   const personalRelationships = relationshipsForProfile(profile.id, profiles, relationships);
@@ -2460,7 +2495,9 @@ function MyProfile({ profile, profiles, relationships, onEdit, onOpen, onDeleteR
       <div className="profile-cover"><CoverMedia profile={profile} /><div className="profile-cover-actions"><button className="preview-profile-button" onClick={() => onOpen(profile)}><Eye size={17} /> Preview</button><button className="edit-profile-button" onClick={onEdit}><UserRoundPen size={17} /> Editar perfil</button></div></div>
       <div className="profile-main-card">
         <ClickableProfilePhoto profile={profile} size="hero" />
-        <div className="identity"><span className="cohort-pill">{profile.cohort}</span><h1>{profile.full_name}</h1><p>{profile.profession}</p><div><span><MapPin size={15} /> {profile.city}, {profile.country}</span><span><CalendarDays size={15} /> {formatBirthDate(profile.birth_date)}</span></div></div>
+        <div className="identity"><span className="cohort-pill">{profile.cohort}</span>
+          <ProfileName as="h1" name={profile.full_name} link={profile.christmas_url} onAdd={onAddChristmas} />
+          <p>{profile.profession}</p><div><span><MapPin size={15} /> {profile.city}, {profile.country}</span><span><CalendarDays size={15} /> {formatBirthDate(profile.birth_date)}</span></div></div>
       </div>
       <div className="profile-content-grid">
         <section className="section-card profile-about"><ProfileGallery profile={profile} /><span className="section-label">SOBRE MÍ</span><h2>Mi historia</h2><p>{profile.bio || "Aún no has agregado una descripción."}</p><div className="profile-detail-list">{profileHobbies(profile).map((hobby) => <span key={hobby}><Heart size={15} /> {hobby}</span>)}{profile.address && <span><MapPin size={15} /> {profile.address}</span>}{profile.stretching && <span><Sparkles size={15} /> Estiramiento: {profile.stretching}</span>}</div><div className="profile-social-links">{profile.phone && <a href={`tel:${profile.phone}`}><Phone size={16} /> {profile.phone}</a>}{profile.facebook_url && <a href={profile.facebook_url} target="_blank" rel="noreferrer"><Link2 size={16} /> Facebook <ArrowUpRight size={15} /></a>}{profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noreferrer"><Link2 size={16} /> Perfil profesional <ArrowUpRight size={15} /></a>}{profile.instagram_url && <a href={profile.instagram_url} target="_blank" rel="noreferrer"><AtSign size={16} /> Instagram <ArrowUpRight size={15} /></a>}</div></section>
@@ -2508,7 +2545,7 @@ function ConnectionListItem({ label, profile, onClick }: { label: string; profil
   return <button className="connection-list-item" onClick={onClick}><Avatar profile={profile} size="small" /><div><span>{label}</span><strong>{profile.full_name}</strong></div><ChevronRight size={17} /></button>;
 }
 
-function ProfilePanel({ profile, profiles, relationships, isOwn, onClose, onOpen, onEdit }: { profile: Profile; profiles: Profile[]; relationships: ProfileRelationship[]; isOwn: boolean; onClose: () => void; onOpen: (profile: Profile) => void; onEdit: () => void }) {
+function ProfilePanel({ profile, profiles, relationships, isOwn, onClose, onOpen, onEdit, onAddChristmas }: { profile: Profile; profiles: Profile[]; relationships: ProfileRelationship[]; isOwn: boolean; onClose: () => void; onOpen: (profile: Profile) => void; onEdit: () => void; onAddChristmas: () => void }) {
   const mentor = profiles.find((person) => person.id === profile.enrolled_by_id);
   const enrolled = profiles.filter((person) => person.enrolled_by_id === profile.id);
   const personalRelationships = relationshipsForProfile(profile.id, profiles, relationships);
@@ -2519,7 +2556,7 @@ function ProfilePanel({ profile, profiles, relationships, isOwn, onClose, onOpen
         <div className="panel-hero"><CoverMedia profile={profile} /><ClickableProfilePhoto profile={profile} size="hero" /></div>
         <div className="panel-body">
           <span className="cohort-pill">{profile.cohort}</span>
-          <h2>{profile.full_name}</h2>
+          <ProfileName as="h2" name={profile.full_name} link={profile.christmas_url} onAdd={isOwn ? onAddChristmas : undefined} />
           <p className="panel-role">{profile.profession ?? "Miembro de la comunidad"}</p>
           <div className="panel-meta">{profile.city && <span><MapPin /> {profile.city}, {profile.country}</span>}<span><CalendarDays /> {formatBirthDate(profile.birth_date)}</span></div>
           <ProfileGallery profile={profile} />
@@ -3031,6 +3068,7 @@ function ProfileOnboarding({
             </div></div>}
 
             {step === 3 && <div className="onboarding-step-panel step-enter"><div className="form-grid onboarding-fields">
+              <ChristmasField value={draft.christmas_url} onChange={(value) => update("christmas_url", value)} />
               <div className="field field-wide"><span>¿Quién te enroló?</span><ProfilePicker profiles={profiles} profileId={profile.id} value={draft.enrolled_by_id} onChange={(value) => update("enrolled_by_id", value)} /></div>
               <Field label="Número de teléfono"><input type="tel" inputMode="tel" value={draft.phone ?? ""} onChange={(event) => update("phone", event.target.value)} placeholder="+51 999 999 999" /></Field>
               <Field label="Facebook"><input value={draft.facebook_url ?? ""} onChange={(event) => update("facebook_url", event.target.value)} placeholder="facebook.com/tu.perfil" /></Field>
@@ -3074,6 +3112,7 @@ function ProfileEditor({ profile, profiles, onClose, onSave }: { profile: Profil
           <div className="form-grid">
             <Field label="Nombre completo" required><input value={draft.full_name} onChange={(event) => update("full_name", event.target.value)} placeholder="Tu nombre y apellido" /></Field>
             <Field label="Promoción" required><CohortInput value={draft.cohort} onChange={(value) => update("cohort", value)} /></Field>
+            <ChristmasField value={draft.christmas_url} onChange={(value) => update("christmas_url", value)} />
             <Field label="Fecha de nacimiento"><input type="date" value={draft.birth_date ?? ""} onChange={(event) => update("birth_date", event.target.value)} /></Field>
             <Field label="Profesión u ocupación"><input value={draft.profession ?? ""} onChange={(event) => update("profession", event.target.value)} placeholder="Diseñador, emprendedora..." /></Field>
             <Field label="Ciudad"><input value={draft.city ?? ""} onChange={(event) => update("city", event.target.value)} placeholder="Lima" /></Field>

@@ -1,0 +1,243 @@
+.profile-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 9px 0 5px;
+}
+header.profile-name :is(h1, h2) {
+  margin: 0;
+  line-height: 1.16;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.christmas-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 46% 55%, #217560, #0a433e);
+  border: 1px solid #d2ac65;
+  box-shadow: 0 3px 11px #123a3033, inset 0 0 0 3px #ffffff0c;
+  cursor: pointer;
+  transition: transform .2s ease;
+}
+.christmas-button:hover { transform: scale(1.09); }
+.christmas-button .christmas-tree {
+  width: 31px;
+  transform-origin: 50% 85%;
+  animation: tree-sway 3.6s ease-in-out infinite;
+}
+.christmas-star {
+  transform-origin: 50% 13%;
+  animation: star-glow 2s ease-in-out infinite;
+}
+.christmas-button .lucide-plus {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  background: #ffd98b;
+  color: #134338;
+  border-radius: 50%;
+  padding: 1px;
+}
+@keyframes tree-sway {
+  0%, 55%, 100% { transform: rotate(0); }
+  65%, 85% { transform: rotate(-7deg); }
+  75%, 93% { transform: rotate(6deg); }
+}
+@keyframes star-glow {
+  50% { transform: scale(1.14); filter: drop-shadow(0 0 5px #ffd775); }
+}
+.christmas-dialog {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: 0 26px 94px #04161966;
+  padding: 0;
+  width: min(432px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  border-radius: 21px;
+  text-align: left;
+}
+.christmas-dialog::backdrop { background: #04131cb0; backdrop-filter: blur(4px); }
+.christmas-sky {
+  height: 124px;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 75%, #286959, #103d3d 63%, #102d35);
+}
+.christmas-snow, .christmas-snow::after {
+  position: absolute;
+  inset: -36px 0 0;
+  background-image: radial-gradient(circle, #fff3ce 1.2px, transparent 1.7px),
+    radial-gradient(circle, #faecd890 1px, transparent 1.3px);
+  background-size: 59px 48px, 37px 41px;
+  animation: tree-snow 9s linear infinite;
+}
+.christmas-snow::after {
+  content: "";
+  inset: 0;
+  transform: translate(-14px, 12px);
+  opacity: .5;
+  animation-duration: 16s;
+}
+@keyframes tree-snow { to { background-position: 0 48px, 0 41px; } }
+.christmas-hill, .christmas-hill::before {
+  position: absolute;
+  width: 96%;
+  height: 82px;
+  bottom: -54px;
+  right: -30%;
+  border-radius: 50%;
+  background: #c4dfd5;
+  transform: rotate(-6deg);
+}
+.christmas-hill::before {
+  content: "";
+  width: 128%;
+  background: #e5f1e8;
+  right: 42%;
+  bottom: 16px;
+  transform: rotate(11deg);
+}
+.christmas-sky .christmas-tree {
+  position: absolute;
+  width: 92px;
+  left: calc(50% - 46px);
+  bottom: 1px;
+  filter: drop-shadow(0 4px 3px #10241b2b);
+}
+.christmas-present {
+  position: absolute;
+  width: 27px;
+  height: 22px;
+  left: calc(50% - 46px);
+  bottom: 9px;
+  background: linear-gradient(90deg, #db5945 41%, #ffcf77 41% 59%, #db5945 59%);
+  border-top: 5px solid #ff8361;
+  border-radius: 2px;
+  transform: rotate(-5deg);
+}
+.christmas-present::before, .christmas-present::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 4px);
+  width: 10px;
+  height: 7px;
+  border: 2px solid #ffce74;
+  border-radius: 8px 8px 1px 8px;
+  left: 4px;
+}
+.christmas-present::after { transform: scaleX(-1); left: 13px; }
+.christmas-present.gift-small { left: calc(50% + 14px); bottom: 4px; transform: rotate(6deg) scale(.8); }
+.christmas-close {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 13px;
+  right: 13px;
+  border: 1px solid #ffffff42;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  background: #17312d85;
+  color: white;
+  cursor: pointer;
+}
+.christmas-content { padding: 24px 28px 27px; }
+.christmas-dialog .christmas-content h2 {
+  font: 400 31px/1.15 Georgia, serif;
+  letter-spacing: -.025em;
+  color: var(--ink);
+  margin: 0;
+}
+.christmas-content > p {
+  font: 14px/1.5 Arial, sans-serif;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  margin: 10px 0 18px;
+}
+.christmas-address, .christmas-input {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px 14px;
+  color: var(--ink);
+}
+.christmas-address {
+  max-height: 130px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  user-select: all;
+}
+.christmas-input, .christmas-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.christmas-input:focus-within { outline: 2px solid var(--coral); }
+.christmas-input svg { color: var(--muted); }
+.christmas-input input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+.christmas-choice { cursor: pointer; margin-top: 14px; color: var(--ink-soft); }
+.christmas-choice input { width: 16px; height: 16px; accent-color: #21745b; }
+.christmas-actions {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.christmas-actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 8px;
+  text-decoration: none;
+}
+.christmas-actions button:hover { background: var(--sage-pale); }
+.christmas-actions .christmas-primary {
+  color: #fff;
+  background: #147157;
+  padding-inline: 18px;
+}
+.christmas-actions .christmas-primary:hover { background: #105a46; }
+.christmas-dialog :disabled { opacity: .65; cursor: wait; }
+.christmas-error { font-size: 13px; margin: 10px 0 0; color: #b83d31; }
+.theme-dark .christmas-error { color: #ff9b8d; }
+.field.christmas-field > small {
+  display: block;
+  margin: 6px 0 0;
+  position: static;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+@media (max-width: 700px) {
+  .identity .profile-name { justify-content: center; }
+  .christmas-content { padding: 22px 18px; }
+  .christmas-content h2 { font-size: 28px; }
+  .christmas-actions { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow, .christmas-snow::after, .christmas-star, .christmas-button .christmas-tree {
+    animation: none;
+  }
+}
