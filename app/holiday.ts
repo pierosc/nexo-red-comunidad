@@ -99,6 +99,27 @@ export async function readTreeAccess(client: NexoClient, treeCode: string, signa
   return access;
 }
 
+// Los detalles de un error de Postgres pueden incluir valores del formulario.
+// Solo mostramos mensajes propios, incluso cuando falla la sesión antes del envío.
+function treeSaveError(status: number, error: { code: string; message: string } | null) {
+  if (status === 401 || (status === 0 && error?.message?.startsWith("AuthRequiredError:"))) {
+    return "Tu sesión ha caducado. Vuelve a iniciar sesión para guardar tu árbol.";
+  }
+  if (status === 403 || error?.code === "42501") {
+    return "No pudimos guardar el árbol en este perfil. Comprueba que estés usando tu cuenta de Nexo.";
+  }
+  if (status === 0) {
+    return "No pudimos confirmar el guardado. Revisa tu conexión y vuelve a pulsar Guardar.";
+  }
+  if (error?.code === "22023") {
+    return "Revisa los códigos. El del árbol tiene 6 caracteres y el de acceso tiene dos grupos de 4.";
+  }
+  if (status === 404 || status >= 500 || error?.code === "PGRST202") {
+    return "El servicio de Navidad no está disponible ahora. Espera unos segundos y vuelve a pulsar Guardar.";
+  }
+  return "No pudimos guardar tu árbol. Vuelve a intentarlo.";
+}
+
 export async function saveChristmasChoice(
   client: NexoClient, profileId: string, url: string | null, hide: boolean,
   access: { value?: string; remove?: boolean } = {},
@@ -109,10 +130,10 @@ export async function saveChristmasChoice(
   if (tree) {
     const code = input ? normalizeAccessCode(input) : null;
     if (input && (!code || access.remove)) throw new Error("Revisa el código de acceso. Debe tener dos grupos de cuatro letras o números.");
-    const { data, error } = await client.rpc("save_my_christmas_tree", {
+    const { data, error, status } = await client.rpc("save_my_christmas_tree", {
       p_tree_code: tree, p_access_code: code, p_remove_access: Boolean(access.remove), p_hide_prompt: hide,
     });
-    if (error || data !== true) throw new Error("No pudimos guardar tu árbol. Vuelve a intentarlo.");
+    if (error || data !== true) throw new Error(treeSaveError(status, error));
     return;
   }
   const publicUrl = treeInputUrl(url);

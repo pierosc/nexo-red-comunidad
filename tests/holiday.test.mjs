@@ -212,6 +212,38 @@ test("un fallo del servidor nunca muestra los códigos ni los detalles internos 
   await assert.rejects(saveChristmasChoice(client, "me", "Arb123", false, { value: "TEST-A123" }), privateError);
 });
 
+test("si la función no está disponible se puede reintentar sin guardar el enlace por separado", async (t) => {
+  const { client, calls } = accessFixture(t,
+    Response.json({ code: "PGRST202", message: "detalle interno TEST-A123" }, { status: 404 }),
+    Response.json(true),
+  );
+  const save = () => saveChristmasChoice(client, "me", "Arb123", true, { value: "TEST-A123" });
+  await assert.rejects(save(), (error) => {
+    assert.match(error.message, /servicio de Navidad/);
+    assert.doesNotMatch(error.message, /TEST-A123|detalle interno/);
+    return true;
+  });
+  assert.equal(calls.length, 1);
+  await save();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], calls[0]);
+  assert.match(calls[0].url, /\/rpc\/save_my_christmas_tree$/);
+});
+
+test("el guardado distingue errores de sesión, permisos, formato, servidor y conexión", async (t) => {
+  const failure = (status, code) => Response.json({ code, message: "detalle interno TEST-A123" }, { status });
+  const { client } = accessFixture(t, failure(401, "PGRST301"), failure(403, "42501"),
+    failure(400, "22023"), failure(503, "PGRST002"));
+  for (const expected of [/sesión/, /perfil/, /6 caracteres/, /servicio de Navidad/]) {
+    await assert.rejects(saveChristmasChoice(client, "me", "Arb123", false), expected);
+  }
+  const expired = createNexoClient("https://example.invalid/rest/v1", async () => null);
+  await assert.rejects(saveChristmasChoice(expired, "me", "Arb123", false), /sesión/);
+  t.mock.method(globalThis, "fetch", async () => { throw new TypeError("Failed to fetch"); });
+  const offline = createNexoClient("https://example.invalid/rest/v1", async () => "session");
+  await assert.rejects(saveChristmasChoice(offline, "me", "Arb123", false), /conexión/);
+});
+
 test("los resultados inesperados o una lectura cancelada no revelan códigos ni confirman el guardado", async (t) => {
   const { client } = accessFixture(t, Response.json("TEST-A123"), Response.json("Arb123"), Response.json("TEST-A123"), Response.json(false));
   const { signal } = new AbortController();

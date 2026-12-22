@@ -359,6 +359,7 @@ export function ChristmasPrompt({ client, profileId, manual, initialUrl, onDone 
       setError(christmasUrlError);
       return;
     }
+    setError("");
     setBusy(true);
     try {
       await saveChristmasChoice(client, profileId, url, hide, skip ? blankAccess : access);

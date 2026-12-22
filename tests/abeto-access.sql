@@ -4,6 +4,8 @@ declare
   a text := 'fixture_a_' || gen_random_uuid();
   b text := 'fixture_b_' || gen_random_uuid();
 begin
+  -- Inicializa pg_session_jwt antes de simular las sesiones en una conexión nueva.
+  perform auth.user_id();
   if has_schema_privilege('authenticated', 'nexo_private', 'USAGE')
     or has_table_privilege('authenticated', 'nexo_private.abeto_key', 'SELECT')
     or has_table_privilege('authenticated', 'nexo_private.abeto_access', 'SELECT')

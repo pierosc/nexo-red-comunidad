@@ -50,8 +50,9 @@ En **desarrollo local**, cambia `VITE_CHRISTMAS_ENABLED` en `.env.local` y reini
 
 1. En Clerk, conserva el identificador `sub` del token de sesión e incluye el campo fijo `"role": "authenticated"`. Si migras datos existentes, mantén la misma instancia de Clerk para conservar los identificadores de los miembros.
 2. Habilita [Neon Data API](https://neon.com/docs/data-api/get-started) para la rama y base deseadas. Elige autenticación externa con la URL de claves públicas de Clerk (`https://<dominio-de-clerk>/.well-known/jwks.json`). Expón únicamente `public` y desactiva los permisos automáticos.
-3. Ejecuta [neon/schema.sql](neon/schema.sql) una sola vez y luego los archivos de [neon/migrations](neon/migrations) en orden numérico. En una base ya inicializada, aplica solo las migraciones pendientes. Actualiza la caché del esquema en Neon Data API. El esquema incluye las tablas, índices, funciones y [políticas de acceso](https://neon.com/docs/data-api/access-control).
-4. El cliente obtiene un token de Clerk en cada petición. Las políticas RLS permiten leer el directorio a los miembros y editar el perfil propio. Las funciones de enrolamiento, relaciones, mensajes y lecturas identifican al solicitante mediante `auth.user_id()`.
+3. Ejecuta [neon/schema.sql](neon/schema.sql) una sola vez y luego los archivos de [neon/migrations](neon/migrations) en orden numérico. En una base ya inicializada, aplica solo las migraciones pendientes. El esquema incluye las tablas, índices, funciones y [políticas de acceso](https://neon.com/docs/data-api/access-control).
+4. Después de cada cambio de esquema, [actualiza la caché de Neon Data API](https://neon.com/docs/data-api/get-started#refresh-schema-cache) en la rama y base que usa la web. Hazlo antes de publicar el cliente. Si una función funciona en SQL pero la API devuelve `PGRST202`, comprueba la caché y los nombres de los parámetros.
+5. El cliente obtiene un token de Clerk en cada petición. Las políticas RLS permiten leer el directorio a los miembros y editar el perfil propio. Las funciones de enrolamiento, relaciones, mensajes y lecturas identifican al solicitante mediante `auth.user_id()`.
 
 ## Comprobación y publicación
 
