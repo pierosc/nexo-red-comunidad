@@ -1,5 +1,9 @@
 import type { NexoClient } from "./neon";
 
+export function isChristmasEnabled(value?: string) {
+  return !["false", "0", "off", "no"].includes((value ?? "").trim().toLowerCase());
+}
+
 export const christmasUrlError = "Pega un enlace válido, por ejemplo el que obtienes al compartir tu árbol en Abeto.";
 
 export function christmasUrl(input?: string | null) {
@@ -17,6 +21,15 @@ export function christmasUrl(input?: string | null) {
   } catch {
     return null;
   }
+}
+
+// Durante el resto del año el upsert debe omitir la columna, incluso si el borrador
+// conserva un enlace antiguo. En temporada, un campo vacío sí elimina el enlace.
+export function christmasProfileValue(enabled: boolean, input?: string | null) {
+  if (!enabled) return undefined;
+  const url = christmasUrl(input);
+  if (input?.trim() && !url) throw new Error(christmasUrlError);
+  return url;
 }
 
 export async function shouldPromptForChristmas(client: NexoClient, profileId: string, signal: AbortSignal) {

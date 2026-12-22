@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { christmasUrl, saveChristmasChoice, shouldPromptForChristmas } from "../app/holiday.ts";
+import { christmasProfileValue, christmasUrl, isChristmasEnabled, saveChristmasChoice, shouldPromptForChristmas } from "../app/holiday.ts";
 import { createNexoClient } from "../app/neon.ts";
+
+test("Navidad se activa por defecto y admite desactivación explícita", () => {
+  for (const value of [undefined, "", "  ", "true", "1"]) assert.equal(isChristmasEnabled(value), true);
+  for (const value of ["false", " False ", "0", "OFF", "no"]) assert.equal(isChristmasEnabled(value), false);
+});
 
 test("admite enlaces web, conserva parámetros y añade https si falta", () => {
   assert.equal(christmasUrl("abeto.app/a/mi-arbol"), "https://abeto.app/a/mi-arbol");
@@ -29,6 +34,18 @@ function fixture(t, hidden = false) {
   });
   return { requests, client: createNexoClient("https://example.invalid/rest/v1", async () => "session") };
 }
+
+test("fuera de temporada, editar un perfil no valida ni sobrescribe el enlace de Navidad", async (t) => {
+  const { requests, client } = fixture(t);
+  for (const input of [null, "", "enlace anterior", "https://abeto.app/a/mi-arbol"]) {
+    const draft = { full_name: "Ana", christmas_url: input };
+    await client.from("profiles").upsert({ ...draft, christmas_url: christmasProfileValue(false, input) });
+    assert.deepEqual(await requests.at(-1).json(), { full_name: "Ana" });
+  }
+  assert.equal(christmasProfileValue(true, ""), null);
+  assert.equal(christmasProfileValue(true, "abeto.app/a/nuevo"), "https://abeto.app/a/nuevo");
+  assert.throws(() => christmasProfileValue(true, "enlace inválido"), /enlace válido/);
+});
 
 test("omitir permite volver a mostrar el aviso sin escribir en Neon", async (t) => {
   const { requests, client } = fixture(t);

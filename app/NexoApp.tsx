@@ -11,8 +11,8 @@ import {
 import { startMessagePolling } from "./messagePolling";
 import { PeopleSearch } from "./PeopleSearch";
 import { matchesProfile } from "./profileSearch";
-import { ChristmasField, ChristmasPrompt, ProfileName } from "./Christmas";
-import { christmasUrl, christmasUrlError } from "./holiday";
+import { ChristmasField, ChristmasNavButton, ChristmasPrompt, ChristmasSeason, ProfileName, useChristmas } from "./Christmas";
+import { christmasProfileValue } from "./holiday";
 import {
   createNexoClient,
   loadMessages,
@@ -316,6 +316,7 @@ type ProfileDraft = Pick<
 export type NexoConfig = {
   clerkPublishableKey: string;
   neonDataApiUrl: string;
+  christmasEnabled: boolean;
   appUrl?: string;
 };
 
@@ -592,6 +593,7 @@ function isExampleProfile(profile: Profile) {
 }
 
 function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise<string | null>) {
+  const christmasEnabled = useChristmas();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [relationships, setRelationships] = useState<ProfileRelationship[]>([]);
   const [loading, setLoading] = useState(true);
@@ -627,10 +629,19 @@ function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise
     queueMicrotask(() => void refresh());
   }, [refresh]);
 
+  const persistProfile = useCallback(async (record: Profile) => {
+    const { data, error: saveError } = await client
+      .from("profiles")
+      .upsert(record, { onConflict: "clerk_user_id" })
+      .select()
+      .single();
+    if (saveError) throw saveError;
+    await refresh();
+    return data as Profile;
+  }, [client, refresh]);
+
   const saveProfile = useCallback(
     async (draft: ProfileDraft, current?: Profile) => {
-      const link = christmasUrl(draft.christmas_url);
-      if (draft.christmas_url?.trim() && !link) throw new Error(christmasUrlError);
       const now = new Date().toISOString();
       const hobbies = normalizeHobbies(draft.hobbies_list ?? (draft.hobbies ?? "").split(/[,;\n]+/));
       const record: Profile = {
@@ -656,7 +667,7 @@ function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise
         instagram_url: normalizeInstagram(draft.instagram_url),
         phone: draft.phone?.trim() || null,
         facebook_url: normalizeFacebook(draft.facebook_url),
-        christmas_url: link,
+        christmas_url: christmasProfileValue(christmasEnabled, draft.christmas_url),
         stretching: draft.stretching || null,
         hobbies: hobbies.join(", ") || null,
         hobbies_list: hobbies,
@@ -666,16 +677,9 @@ function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise
         updated_at: now,
       };
 
-      const { data, error: saveError } = await client
-        .from("profiles")
-        .upsert(record, { onConflict: "clerk_user_id" })
-        .select()
-        .single();
-      if (saveError) throw saveError;
-      await refresh();
-      return data as Profile;
+      return persistProfile(record);
     },
-    [client, refresh, userId],
+    [christmasEnabled, persistProfile, userId],
   );
 
   const saveConnection = useCallback(
@@ -730,7 +734,7 @@ function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise
       : profile));
   }
 
-  return { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile, updateChristmasLink };
+  return { profiles, relationships, loading, error, refresh, client, saveProfile, restoreProfile: persistProfile, saveConnection, saveRelationship, deleteProfile, updateChristmasLink };
 }
 
 function communityChannelKey(type: CommunityChannelType, label: string) {
@@ -871,9 +875,9 @@ function useCommunityMessages(client: NexoClient, profile: Profile | undefined) 
 export default function NexoApp({ config }: { config: NexoConfig }) {
   const authRedirectUrl = config.appUrl || "/";
 
-  if (config.clerkPublishableKey) {
-    return (
-      <>
+  return (
+    <ChristmasSeason enabled={config.christmasEnabled}>
+      {config.clerkPublishableKey ? (
         <ClerkProvider
           publishableKey={config.clerkPublishableKey}
           signInForceRedirectUrl={authRedirectUrl}
@@ -887,16 +891,11 @@ export default function NexoApp({ config }: { config: NexoConfig }) {
         >
           <ClerkExperience config={config} />
         </ClerkProvider>
-        <ValEasterEggAccess />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Landing action={<span className="member-access"><ShieldCheck size={16} /> Acceso para miembros</span>} />
+      ) : (
+        <Landing action={<span className="member-access"><ShieldCheck size={16} /> Acceso para miembros</span>} />
+      )}
       <ValEasterEggAccess />
-    </>
+    </ChristmasSeason>
   );
 }
 
@@ -978,7 +977,7 @@ function LoadingScreen() {
   );
 }
 
-function Brand({ inverse = false }: { inverse?: boolean }) {
+function Brand({ inverse = false, onMenu }: { inverse?: boolean; onMenu?: () => void }) {
   const secretClicks = useRef(0);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleSecretClick = () => {
@@ -991,6 +990,13 @@ function Brand({ inverse = false }: { inverse?: boolean }) {
     }
   };
 
+  if (onMenu) {
+    return (
+      <button className="mobile-brand" type="button" aria-label="Abrir menú" onClick={() => { handleSecretClick(); onMenu(); }}>
+        <span className="brand"><span className="brand-mark">N</span><span>Nexo</span></span>
+      </button>
+    );
+  }
   return (
     <div className={`brand ${inverse ? "brand-inverse" : ""}`}>
       <button className="brand-mark brand-secret" type="button" onClick={handleSecretClick} aria-label="Logo de Nexo">N</button>
@@ -1000,6 +1006,7 @@ function Brand({ inverse = false }: { inverse?: boolean }) {
 }
 
 function Landing({ action }: { action: React.ReactNode }) {
+  const christmasEnabled = useChristmas();
   return (
     <main className="landing">
       <header className="landing-header">
@@ -1011,7 +1018,7 @@ function Landing({ action }: { action: React.ReactNode }) {
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow"><Sparkles size={14} /> Tu comunidad, más cerca</span>
+          <span className="eyebrow"><Sparkles size={14} /> {christmasEnabled ? "Navidad en Nexo" : "Tu comunidad, más cerca"}</span>
           <h1>Las historias que nos <em>conectan.</em></h1>
           <p>
             Descubre a las personas detrás de cada promoción, conoce sus caminos
@@ -1074,13 +1081,14 @@ function Workspace({
   accountControl: React.ReactNode;
   onDeleteAccount?: () => Promise<void>;
 }) {
-  const { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile, updateChristmasLink } = useProfiles(userId, config.neonDataApiUrl, getToken);
+  const { profiles, relationships, loading, error, refresh, client, saveProfile, restoreProfile, saveConnection, saveRelationship, deleteProfile, updateChristmasLink } = useProfiles(userId, config.neonDataApiUrl, getToken);
   const [view, setView] = useState<View>("home");
   const [query, setQuery] = useState("");
   const [cohort, setCohort] = useState("Todas");
   const [selected, setSelected] = useState<Profile | null>(null);
   const [editing, setEditing] = useState(false);
-  const [addingChristmas, setAddingChristmas] = useState(false);
+  const [editingChristmas, setEditingChristmas] = useState(false);
+  const [christmasSaved, setChristmasSaved] = useState(false);
   const [christmasDismissed, setChristmasDismissed] = useState(false);
   const [addingConnection, setAddingConnection] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -1088,6 +1096,15 @@ function Workspace({
   const [mobileNav, setMobileNav] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  useEffect(() => {
+    if (!christmasSaved) return;
+    const timeout = setTimeout(() => setChristmasSaved(false), 3000);
+    return () => clearTimeout(timeout);
+  }, [christmasSaved]);
+  const editChristmas = () => {
+    setChristmasSaved(false);
+    setEditingChristmas(true);
+  };
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const saved = window.localStorage.getItem("nexo-theme");
@@ -1141,7 +1158,7 @@ function Workspace({
     try {
       await onDeleteAccount();
     } catch (deleteError) {
-      if (currentProfile) await saveProfile(currentProfile, currentProfile);
+      if (currentProfile) await restoreProfile(currentProfile);
       throw deleteError;
     }
   };
@@ -1209,7 +1226,7 @@ function Workspace({
 
       <div className="main-shell">
         <header className="topbar">
-          <button className="mobile-brand" type="button" onClick={() => setMobileNav(true)} aria-label="Abrir menú"><Brand /></button>
+          <Brand onMenu={() => setMobileNav(true)} />
           <button className="sidebar-reopen" type="button" onClick={() => setSidebarCollapsed(false)} aria-label="Expandir barra lateral">
             <span className="brand-mark">N</span>
             <PanelLeftOpen size={16} />
@@ -1223,6 +1240,9 @@ function Workspace({
             renderAvatar={(person) => <Avatar profile={person} size="small" />}
           />
           <div className="topbar-actions">
+            {config.christmasEnabled && (
+              <ChristmasNavButton hasLink={Boolean(currentProfile.christmas_url)} saved={christmasSaved} onOpen={editChristmas} />
+            )}
             <CommunityNotificationCenter notifications={community.notifications} profiles={profiles} onOpen={setActiveCommunityChannel} />
             <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Usar modo claro" : "Usar modo oscuro"} title={theme === "dark" ? "Modo claro" : "Modo oscuro"}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
             <div className="account-summary">
@@ -1250,27 +1270,32 @@ function Workspace({
           )}
           {view === "connections" && <Connections profile={displayProfile} profiles={profiles} relationships={relationships} onOpen={setSelected} onOpenChannel={setActiveCommunityChannel} onAdd={() => setAddingConnection(true)} />}
           {view === "profile" && (
-            <MyProfile profile={displayProfile} profiles={profiles} relationships={relationships} onEdit={() => setEditing(true)} onOpen={setSelected} onAddChristmas={() => setAddingChristmas(true)} onDeleteRequest={onDeleteAccount ? () => setDeletingAccount(true) : undefined} />
+            <MyProfile profile={displayProfile} profiles={profiles} relationships={relationships} onEdit={() => setEditing(true)} onOpen={setSelected} onAddChristmas={editChristmas} onDeleteRequest={onDeleteAccount ? () => setDeletingAccount(true) : undefined} />
           )}
         </main>
       </div>
 
-      {!currentProfile.christmas_url && (!christmasDismissed || addingChristmas) && (
+      {config.christmasEnabled && (editingChristmas || (!currentProfile.christmas_url && !christmasDismissed)) && (
         <ChristmasPrompt
+          key={editingChristmas ? "edit" : "prompt"}
           client={client}
           profileId={currentProfile.id}
-          manual={addingChristmas}
+          manual={editingChristmas}
+          initialUrl={currentProfile.christmas_url}
           onDone={(url) => {
-            if (url) updateChristmasLink(url);
+            if (url) {
+              updateChristmasLink(url);
+              setChristmasSaved(true);
+            }
             setChristmasDismissed(true);
-            setAddingChristmas(false);
+            setEditingChristmas(false);
           }}
         />
       )}
       {selected && (
         <ProfilePanel
           profile={selected.id === currentProfile.id ? currentProfile : selected}
-          onAddChristmas={() => setAddingChristmas(true)}
+          onAddChristmas={editChristmas}
           profiles={profiles}
           relationships={relationships}
           isOwn={selected.clerk_user_id === userId}
@@ -1572,6 +1597,7 @@ function Dashboard({ profile, profiles, relationships, loading, onOpen, onDirect
     ...enrolled.map((person) => person.id),
     ...(mentor ? [mentor.id] : []),
   ]);
+  const christmasEnabled = useChristmas();
   const recent = profiles.filter((candidate) => candidate.id !== profile.id).slice(0, 4);
   const now = new Date();
   const profilesThisMonth = profiles.filter((candidate) => {
@@ -1590,7 +1616,11 @@ function Dashboard({ profile, profiles, relationships, loading, onOpen, onDirect
   return (
     <div className="dashboard page-enter">
       <div className="welcome-row">
-        <div><span className="page-kicker">Sábado, 8 de agosto</span><h1>Hola, {firstName(profile.full_name)} <span>✦</span></h1><p>Hay nuevas historias esperando ser descubiertas en tu comunidad.</p></div>
+        <div>
+          <span className="page-kicker">{now.toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" })}</span>
+          <h1>{christmasEnabled ? "Feliz Navidad" : "Hola"}, {firstName(profile.full_name)} <span>✦</span></h1>
+          <p>{christmasEnabled ? "Busca el árbol junto al nombre de cada persona para ver su enlace de Navidad." : "Hay nuevas historias esperando ser descubiertas en tu comunidad."}</p>
+        </div>
         <button className="secondary-button" type="button" onClick={onDirectory}>Explorar directorio <ArrowUpRight size={17} /></button>
       </div>
 

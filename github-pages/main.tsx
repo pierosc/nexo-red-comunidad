@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { isChristmasEnabled } from "../app/holiday";
 import NexoApp from "../app/NexoApp";
 import "../app/globals.css";
 import "./pages.css";
@@ -14,6 +15,7 @@ createRoot(root).render(
       config={{
         clerkPublishableKey: import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? "",
         neonDataApiUrl: import.meta.env.VITE_NEON_DATA_API_URL ?? "",
+        christmasEnabled: isChristmasEnabled(import.meta.env.VITE_CHRISTMAS_ENABLED),
         appUrl: new URL(import.meta.env.BASE_URL, window.location.origin).toString(),
       }}
     />

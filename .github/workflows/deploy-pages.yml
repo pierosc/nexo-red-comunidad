@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+      VITE_CHRISTMAS_ENABLED: ${{ vars.VITE_CHRISTMAS_ENABLED }}
       VITE_NEON_DATA_API_URL: ${{ vars.VITE_NEON_DATA_API_URL || 'https://ep-empty-glitter-b6trksw6.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1' }}
     steps:
       - uses: actions/checkout@v4

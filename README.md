@@ -12,18 +12,31 @@ Nexo es una red privada construida con React, Clerk y Neon. Cada persona puede i
 - Una sola conexión visual por pareja de personas. Si también existe enrolamiento, se conserva una única flecha.
 - Directorio con los perfiles guardados en Neon. Los perfiles de ejemplo con prefijo `demo_` quedan ocultos.
 - Chats por promoción e interés con notificaciones y lecturas privadas. La aplicación consulta los mensajes cada 2,5 segundos mientras la pestaña está visible y la ventana tiene el foco. Al volver, consulta de inmediato.
-- Enlace navideño opcional al crear o editar el perfil. Puedes crear tu árbol en [Abeto](https://abeto.app/) y pegar el enlace para compartir. «Omitir» cierra el aviso hasta la próxima recarga. Solo al marcar «No volver a mostrar» se guarda la preferencia privada en Neon.
+- Enlace navideño opcional al crear o editar el perfil. También puedes añadirlo o actualizarlo desde el botón de Navidad de la barra superior. Puedes crear tu árbol en [Abeto](https://abeto.app/) y pegar el enlace para compartir. «Omitir» cierra el aviso hasta la próxima recarga. Solo al marcar «No volver a mostrar» se guarda la preferencia privada en Neon.
 
 ## Desarrollo local
 
-Usa Node.js 22.13 o posterior. Copia `.env.example` como `.env.local`, completa ambos valores y ejecuta `npm ci` y `npm run dev`.
+Usa Node.js 22.13 o posterior. Copia `.env.example` como `.env.local`, completa los valores de Clerk y Neon y ejecuta `npm ci` y `npm run dev`.
 
 | Variable pública | Valor |
 | --- | --- |
 | `VITE_CLERK_PUBLISHABLE_KEY` | Clave publicable de la instancia de Clerk que gestiona las cuentas. |
 | `VITE_NEON_DATA_API_URL` | URL HTTPS completa de Neon Data API, incluida la ruta `/neondb/rest/v1` si la base se llama `neondb`. |
+| `VITE_CHRISTMAS_ENABLED` | Opcional. Navidad está activa por defecto. Usa `false` para desactivarla. |
 
 Las variables `VITE_` llegan al navegador. Nunca pongas en ellas una contraseña, una clave secreta ni una cadena de conexión de Postgres.
+
+## Activar o desactivar Navidad
+
+Al desactivar Navidad se ocultan la decoración, el botón de la barra superior, los árboles de los perfiles, el aviso y los campos navideños. Los enlaces y las preferencias se conservan en Neon.
+
+En **GitHub Pages**, el cambio se aplica al publicar una nueva versión.
+
+1. En el repositorio abre **Settings → Secrets and variables → Actions → Variables**.
+2. Crea o edita la variable de repositorio `VITE_CHRISTMAS_ENABLED` con valor `false`. Para volver a activar Navidad usa `true`.
+3. En **Actions → Publicar Nexo en GitHub Pages → Run workflow**, selecciona la rama `master` y ejecuta el flujo. Cuando termine, recarga la página.
+
+En **desarrollo local**, cambia `VITE_CHRISTMAS_ENABLED` en `.env.local` y reinicia `npm run dev`. Si usas la versión estática, vuelve a ejecutar `npm run build:pages`.
 
 ## Inicializar una base vacía
 
