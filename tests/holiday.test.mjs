@@ -4,6 +4,7 @@ import { christmasUrl, saveChristmasChoice, shouldPromptForChristmas } from "../
 import { createNexoClient } from "../app/neon.ts";
 
 test("admite enlaces web, conserva parámetros y añade https si falta", () => {
+  assert.equal(christmasUrl("abeto.app/a/mi-arbol"), "https://abeto.app/a/mi-arbol");
   assert.equal(christmasUrl("  ejemplo.com/árbol  "), "https://ejemplo.com/%C3%A1rbol");
   assert.equal(christmasUrl("http://example.org/lista?a=1&b=2#star"), "http://example.org/lista?a=1&b=2#star");
   assert.equal(christmasUrl("https://example.org?para=@ana"), "https://example.org/?para=@ana");
@@ -23,21 +24,28 @@ function fixture(t, hidden = false) {
     const request = new Request(url, init);
     requests.push(request);
     if (request.method === "GET") return Response.json(hidden ? [{ hide_christmas_prompt: true }] : []);
+    if (request.method === "POST") hidden = (await request.clone().json()).hide_christmas_prompt;
     return Response.json({ id: "me" });
   });
   return { requests, client: createNexoClient("https://example.invalid/rest/v1", async () => "session") };
 }
 
-test("omitir no escribe en Neon salvo que se marque No volver a mostrar", async (t) => {
+test("omitir permite volver a mostrar el aviso sin escribir en Neon", async (t) => {
   const { requests, client } = fixture(t);
   assert.equal(await shouldPromptForChristmas(client, "me", new AbortController().signal), true);
   assert.equal(new URL(requests[0].url).searchParams.get("profile_id"), "eq.me");
   await saveChristmasChoice(client, "me", null, false);
   assert.equal(requests.length, 1);
+  assert.equal(await shouldPromptForChristmas(client, "me", new AbortController().signal), true);
+});
+
+test("omitir con No volver a mostrar guarda la preferencia para las siguientes visitas", async (t) => {
+  const { requests, client } = fixture(t);
   await saveChristmasChoice(client, "me", null, true);
-  assert.equal(requests.length, 2);
-  assert.equal(new URL(requests[1].url).pathname, "/rest/v1/profile_preferences");
-  assert.deepEqual(await requests[1].json(), { profile_id: "me", hide_christmas_prompt: true });
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0].url).pathname, "/rest/v1/profile_preferences");
+  assert.deepEqual(await requests[0].json(), { profile_id: "me", hide_christmas_prompt: true });
+  assert.equal(await shouldPromptForChristmas(client, "me", new AbortController().signal), false);
 });
 
 test("respeta la preferencia privada y permite añadir el enlace por separado", async (t) => {

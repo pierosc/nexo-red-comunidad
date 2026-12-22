@@ -12,7 +12,7 @@ Nexo es una red privada construida con React, Clerk y Neon. Cada persona puede i
 - Una sola conexión visual por pareja de personas. Si también existe enrolamiento, se conserva una única flecha.
 - Directorio con los perfiles guardados en Neon. Los perfiles de ejemplo con prefijo `demo_` quedan ocultos.
 - Chats por promoción e interés con notificaciones y lecturas privadas. La aplicación consulta los mensajes cada 2,5 segundos mientras la pestaña está visible y la ventana tiene el foco. Al volver, consulta de inmediato.
-- Enlace navideño opcional al crear o editar el perfil. El árbol junto al nombre permite ver, copiar y abrir el enlace. «Omitir» descarta el aviso durante la sesión de Clerk y «No volver a mostrar» guarda una preferencia privada en Neon.
+- Enlace navideño opcional al crear o editar el perfil. Puedes crear tu árbol en [Abeto](https://abeto.app/) y pegar el enlace para compartir. «Omitir» cierra el aviso hasta la próxima recarga. Solo al marcar «No volver a mostrar» se guarda la preferencia privada en Neon.
 
 ## Desarrollo local
 

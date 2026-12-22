@@ -105,26 +105,36 @@ export function ProfileName({ as: Heading, name, link, onAdd }: {
   );
 }
 
-export function ChristmasField({ value, onChange }: { value?: string | null; onChange: (value: string) => void }) {
+function AbetoGuide() {
   return (
-    <label className="field field-wide christmas-field">
-      <span>Enlace de Navidad (opcional)</span>
-      <input inputMode="url" autoComplete="url" maxLength={2048} value={value ?? ""}
-        placeholder="https://ejemplo.com/mi-arbol" onChange={(event) => {
+    <>
+      Crea tu árbol en{" "}
+      <a className="abeto-link" href="https://abeto.app/" target="_blank" rel="noopener noreferrer">
+        abeto.app<ArrowUpRight size={14} aria-hidden="true" />
+      </a>, copia el enlace y pégalo aquí para compartirlo con la comunidad.
+    </>
+  );
+}
+
+export function ChristmasField({ value, onChange }: { value?: string | null; onChange: (value: string) => void }) {
+  const inputId = useId();
+  return (
+    <div className="field field-wide christmas-field">
+      <span><label htmlFor={inputId}>Enlace de Navidad (opcional)</label></span>
+      <input id={inputId} inputMode="url" autoComplete="url" maxLength={2048} value={value ?? ""}
+        placeholder="https://abeto.app/a/…" onChange={(event) => {
           const input = event.currentTarget;
           input.setCustomValidity(input.value.trim() && !christmasUrl(input.value) ? christmasUrlError : "");
           onChange(input.value);
         }} />
-      <small>Los miembros podrán abrirlo desde el árbol junto a tu nombre. Deja el campo vacío para quitarlo.</small>
-    </label>
+      <small><AbetoGuide /> Deja el campo vacío para quitarlo.</small>
+    </div>
   );
 }
 
-export function ChristmasPrompt({ client, profileId, sessionId, hasLink, manual, onDone }: {
+export function ChristmasPrompt({ client, profileId, manual, onDone }: {
   client: NexoClient;
   profileId: string;
-  sessionId: string;
-  hasLink: boolean;
   manual: boolean;
   onDone: (url: string | null) => void;
 }) {
@@ -133,21 +143,15 @@ export function ChristmasPrompt({ client, profileId, sessionId, hasLink, manual,
   const [hide, setHide] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const sessionKey = "nexo-christmas:" + profileId;
 
   useEffect(() => {
-    // Omitir dura una sesión de Clerk, incluso si se vuelve a cargar la página.
-    try {
-      if (hasLink) localStorage.setItem(sessionKey, sessionId);
-      if (localStorage.getItem(sessionKey) === sessionId) return;
-    } catch { /* El navegador puede bloquear el almacenamiento local. */ }
-    if (hasLink) return;
+    if (manual) return;
     const request = new AbortController();
     void shouldPromptForChristmas(client, profileId, request.signal).then((show) => {
       if (show && !request.signal.aborted) setOpen(true);
     });
     return () => request.abort();
-  }, [client, profileId, sessionKey, sessionId, hasLink]);
+  }, [client, profileId, manual]);
 
   async function finish(skip: boolean) {
     if (busy) return;
@@ -164,31 +168,30 @@ export function ChristmasPrompt({ client, profileId, sessionId, hasLink, manual,
       setBusy(false);
       return;
     }
-    try { localStorage.setItem(sessionKey, sessionId); } catch { /* Sigue disponible en memoria. */ }
-    setBusy(false);
-    setOpen(false);
-    setValue("");
-    setHide(false);
-    setError("");
     onDone(url);
   }
 
-  if (hasLink || (!open && !manual)) return null;
+  if (!open && !manual) return null;
   return (
     <ChristmasDialog title="Tu enlace de Navidad" busy={busy} onDismiss={() => void finish(true)}>
-      <p>{!manual && "Aún no tienes un enlace navideño. "}Compártelo con la comunidad y aparecerá un árbol junto a tu nombre.</p>
+      <p>{!manual && "Aún no tienes un enlace navideño. "}<AbetoGuide /></p>
       <form onSubmit={(event) => { event.preventDefault(); void finish(false); }}>
         <label className="christmas-input">
           <Link2 size={18} aria-hidden="true" />
-          <input aria-label="Enlace de Navidad" placeholder="https://ejemplo.com/mi-arbol" inputMode="url"
+          <input aria-label="Enlace de Navidad" placeholder="https://abeto.app/a/…" inputMode="url"
             maxLength={2048} disabled={busy} value={value} onChange={(event) => { setValue(event.target.value); setError(""); }} />
         </label>
         {error && <p className="christmas-error" role="alert">{error}</p>}
         {!manual && (
-          <label className="christmas-choice">
-            <input type="checkbox" checked={hide} disabled={busy} onChange={(event) => setHide(event.target.checked)} />
-            No volver a mostrar
-          </label>
+          <>
+            <label className="christmas-choice">
+              <input type="checkbox" autoComplete="off" checked={hide} disabled={busy} onChange={(event) => setHide(event.target.checked)} />
+              No volver a mostrar
+            </label>
+            <small className="christmas-reminder" aria-live="polite">
+              {hide ? "Podrás añadir el enlace en «Mi perfil»." : "Si pulsas «Omitir», verás el aviso al recargar."}
+            </small>
+          </>
         )}
         <div className="christmas-actions">
           <button type="button" disabled={busy} onClick={() => void finish(true)}>{manual ? "Cancelar" : "Omitir"}</button>

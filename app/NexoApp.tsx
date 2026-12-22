@@ -928,7 +928,6 @@ function ClerkExperience({ config }: { config: NexoConfig }) {
   return (
     <Workspace
       key={sessionId}
-      sessionId={sessionId}
       userId={userId}
       userName={user?.fullName ?? user?.firstName ?? "Miembro"}
       userImage={user?.imageUrl}
@@ -1060,7 +1059,6 @@ function Landing({ action }: { action: React.ReactNode }) {
 
 function Workspace({
   userId,
-  sessionId,
   userName,
   userImage,
   getToken,
@@ -1069,7 +1067,6 @@ function Workspace({
   onDeleteAccount,
 }: {
   userId: string;
-  sessionId: string;
   userName: string;
   userImage?: string;
   getToken: () => Promise<string | null>;
@@ -1084,6 +1081,7 @@ function Workspace({
   const [selected, setSelected] = useState<Profile | null>(null);
   const [editing, setEditing] = useState(false);
   const [addingChristmas, setAddingChristmas] = useState(false);
+  const [christmasDismissed, setChristmasDismissed] = useState(false);
   const [addingConnection, setAddingConnection] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [activeCommunityChannel, setActiveCommunityChannel] = useState<CommunityChannel | null>(null);
@@ -1257,17 +1255,18 @@ function Workspace({
         </main>
       </div>
 
-      <ChristmasPrompt
-        client={client}
-        profileId={currentProfile.id}
-        sessionId={sessionId}
-        hasLink={Boolean(currentProfile.christmas_url)}
-        manual={addingChristmas}
-        onDone={(url) => {
-          if (url) updateChristmasLink(url);
-          setAddingChristmas(false);
-        }}
-      />
+      {!currentProfile.christmas_url && (!christmasDismissed || addingChristmas) && (
+        <ChristmasPrompt
+          client={client}
+          profileId={currentProfile.id}
+          manual={addingChristmas}
+          onDone={(url) => {
+            if (url) updateChristmasLink(url);
+            setChristmasDismissed(true);
+            setAddingChristmas(false);
+          }}
+        />
+      )}
       {selected && (
         <ProfilePanel
           profile={selected.id === currentProfile.id ? currentProfile : selected}

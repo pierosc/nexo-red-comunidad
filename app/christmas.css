@@ -162,6 +162,18 @@ header.profile-name :is(h1, h2) {
   overflow-wrap: anywhere;
   margin: 10px 0 18px;
 }
+.abeto-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #12624e;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.theme-dark .abeto-link { color: #84e1ba; }
+.abeto-link:hover { text-decoration-thickness: 2px; }
 .christmas-address, .christmas-input {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -194,6 +206,13 @@ header.profile-name :is(h1, h2) {
 }
 .christmas-choice { cursor: pointer; margin-top: 14px; color: var(--ink-soft); }
 .christmas-choice input { width: 16px; height: 16px; accent-color: #21745b; }
+.christmas-reminder {
+  display: block;
+  margin: 5px 0 0 26px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
 .christmas-actions {
   margin-top: 24px;
   display: flex;

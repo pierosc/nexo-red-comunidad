@@ -1,6 +1,6 @@
 import type { NexoClient } from "./neon";
 
-export const christmasUrlError = "Escribe un enlace web válido, por ejemplo https://ejemplo.com/mi-arbol.";
+export const christmasUrlError = "Pega un enlace válido, por ejemplo el que obtienes al compartir tu árbol en Abeto.";
 
 export function christmasUrl(input?: string | null) {
   const value = input?.trim();
