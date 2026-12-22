@@ -253,7 +253,9 @@ function TreeAccess({ client, treeCode, existing, busy, access, onChange }: {
   onChange: (access: AccessDraft) => void;
 }) {
   const [status, setStatus] = useState<"checking" | "saved" | "empty" | "error">(existing ? "checking" : "empty");
-  const [replace, setReplace] = useState(false);
+  // Al volver al árbol original, un código recién escrito debe seguir visible
+  // como reemplazo pendiente, incluso si ya hay un acceso guardado.
+  const [replace, setReplace] = useState(existing && Boolean(access.value));
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!existing || !treeCode) return;
@@ -285,14 +287,15 @@ function TreeAccess({ client, treeCode, existing, busy, access, onChange }: {
         <>
           <div className="christmas-input">
             <input type={visible ? "text" : "password"} aria-label="Código de acceso privado"
-              autoComplete="new-password" autoCapitalize="none" spellCheck={false} placeholder="XXXX-XXXX" disabled={!treeCode}
+              autoComplete="new-password" autoCapitalize="none" spellCheck={false} placeholder="XXXX-XXXX"
               value={access.value} maxLength={24} onChange={event => onChange({ value: event.target.value, remove: false })} />
-            <button type="button" disabled={!treeCode} aria-label={visible ? "Ocultar código de acceso" : "Mostrar código de acceso"}
+            <button type="button" aria-label={visible ? "Ocultar código de acceso" : "Mostrar código de acceso"}
               onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
           </div>
-          <small>{!treeCode ? "Primero ingresa los 6 caracteres del código del árbol." : replace
+          <small>{replace && status === "saved"
             ? "Al guardar, el nuevo código sustituirá al anterior."
-            : "Opcional. Guárdalo aquí para volver a entrar a tu árbol. No lo compartas."}</small>
+            : treeCode ? "Opcional. Guárdalo aquí para volver a entrar a tu árbol. No lo compartas."
+              : "Opcional. Puedes escribirlo antes del código del árbol. No lo compartas."}</small>
         </>
       )}
       {status === "saved" && (
@@ -380,7 +383,8 @@ export function ChristmasPrompt({ client, profileId, manual, initialUrl, onDone 
               maxLength={2048} disabled={busy} value={value} onChange={(event) => {
                 const next = event.target.value;
                 const nextCode = abetoTreeCode(next);
-                if (nextCode !== treeCode) setAccess(blankAccess);
+                // Solo la solicitud de borrado pertenece a un árbol concreto.
+                if (access.remove && nextCode !== treeCode) setAccess(blankAccess);
                 setValue(nextCode ?? next);
                 setError("");
               }} />

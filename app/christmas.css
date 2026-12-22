@@ -443,6 +443,8 @@ header.profile-name :is(h1, h2) {
   min-width: 0;
 }
 .tree-saved-access code { white-space: nowrap; }
+.tree-private .christmas-input { padding: 0 4px 0 0; gap: 0; }
+.tree-private .christmas-input input { height: 42px; padding-left: 12px; }
 .tree-private button, .christmas-manage {
   background: transparent;
   cursor: pointer;
