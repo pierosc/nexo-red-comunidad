@@ -457,7 +457,7 @@ header.profile-name :is(h1, h2) {
   border-radius: 7px;
   min-height: 34px;
 }
-.tree-private button:hover, .christmas-manage:hover { background: var(--sage-pale); }
+.tree-private button:enabled:hover, .christmas-manage:hover { background: var(--sage-pale); }
 .tree-private .christmas-input button, .tree-saved-access button { min-width: 38px; min-height: 38px; }
 .tree-private-actions { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .tree-private-actions button { padding-inline: 2px; font-size: 12px; }
@@ -516,7 +516,7 @@ header.profile-name :is(h1, h2) {
   padding-inline: 18px;
 }
 .christmas-actions .christmas-primary:hover { background: #105a46; }
-.christmas-dialog :disabled { opacity: .65; cursor: wait; }
+.christmas-dialog :disabled { opacity: .65; cursor: default; }
 .christmas-error { font-size: 13px; margin: 10px 0 0; color: #b83d31; }
 .theme-dark .christmas-error { color: #ff9b8d; }
 .field.christmas-field > small {

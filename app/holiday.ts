@@ -4,7 +4,7 @@ export function isChristmasEnabled(value?: string) {
   return !["false", "0", "off", "no"].includes((value ?? "").trim().toLowerCase());
 }
 
-export const christmasUrlError = "Escribe el código del árbol de 6 caracteres o pega un enlace válido para compartir. El código de acceso es privado.";
+export const christmasUrlError = "Escribe los 6 caracteres del código del árbol. El código de acceso es privado.";
 
 export function christmasUrl(input?: string | null) {
   const value = input?.trim();

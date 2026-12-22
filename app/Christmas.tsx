@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Copy, Eye, EyeOff, Link2, LockKeyhole, Pencil, Plus, X } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Eye, EyeOff, LockKeyhole, Pencil, Plus, TreePine, X } from "lucide-react";
 import {
   abetoTreeCode, christmasUrl, christmasUrlError, hasTreeAccess, readTreeAccess,
   saveChristmasChoice, shouldPromptForChristmas, treeInputUrl,
@@ -158,7 +158,7 @@ function AbetoGuide() {
       Crea tu árbol en{" "}
       <a className="abeto-link" href="https://abeto.app/" target="_blank" rel="noopener noreferrer">
         abeto.app<ArrowUpRight size={14} aria-hidden="true" />
-      </a> y pega aquí el código del árbol o su enlace.
+      </a> y escribe aquí el código del árbol.
     </>
   );
 }
@@ -169,14 +169,14 @@ export function ChristmasField({ value, onChange }: { value?: string | null; onC
   if (!enabled) return null;
   return (
     <div className="field field-wide christmas-field">
-      <span><label htmlFor={inputId}>Código del árbol o enlace de Navidad (opcional)</label></span>
-      <input id={inputId} autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} value={value ?? ""}
-        placeholder="6 caracteres o enlace público" onChange={(event) => {
+      <span><label htmlFor={inputId}>Código del árbol</label></span>
+      <input id={inputId} autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} value={abetoTreeCode(value) ?? value ?? ""}
+        placeholder="6 caracteres" onChange={(event) => {
           const input = event.currentTarget;
           input.setCustomValidity(input.value.trim() && !treeInputUrl(input.value) ? christmasUrlError : "");
           onChange(input.value);
         }} />
-      <small><AbetoGuide /> La comunidad verá este enlace. Déjalo vacío para quitarlo. Guarda tu acceso privado desde el botón de Navidad de la barra superior.</small>
+      <small>Opcional. <AbetoGuide /> Nexo generará el enlace para tu perfil. Deja el campo vacío para quitarlo. Guarda tu acceso privado desde el botón de Navidad.</small>
     </div>
   );
 }
@@ -290,7 +290,7 @@ function TreeAccess({ client, treeCode, existing, busy, access, onChange }: {
             <button type="button" disabled={!treeCode} aria-label={visible ? "Ocultar código de acceso" : "Mostrar código de acceso"}
               onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
           </div>
-          <small>{!treeCode ? "Primero escribe el código de tu árbol de Abeto." : replace
+          <small>{!treeCode ? "Primero ingresa los 6 caracteres del código del árbol." : replace
             ? "Al guardar, el nuevo código sustituirá al anterior."
             : "Opcional. Guárdalo aquí para volver a entrar a tu árbol. No lo compartas."}</small>
         </>
@@ -373,14 +373,15 @@ export function ChristmasPrompt({ client, profileId, manual, initialUrl, onDone 
       <p>{initialTree ? "Solo el enlace del árbol aparece en tu perfil." : <>{!manual && "Aún no tienes un enlace navideño. "}<AbetoGuide /></>}</p>
       <form autoComplete="off" onSubmit={(event) => { event.preventDefault(); void finish(false); }}>
         <label className="tree-public">
-          Código del árbol o enlace
+          Código del árbol
           <span className="christmas-input">
-            <Link2 size={18} aria-hidden="true" />
-            <input placeholder="6 caracteres o enlace público" autoCapitalize="none" autoComplete="off" spellCheck={false}
+            <TreePine size={18} aria-hidden="true" />
+            <input placeholder="6 caracteres" autoCapitalize="none" autoComplete="off" spellCheck={false}
               maxLength={2048} disabled={busy} value={value} onChange={(event) => {
                 const next = event.target.value;
-                if (abetoTreeCode(next) !== treeCode) setAccess(blankAccess);
-                setValue(next);
+                const nextCode = abetoTreeCode(next);
+                if (nextCode !== treeCode) setAccess(blankAccess);
+                setValue(nextCode ?? next);
                 setError("");
               }} />
           </span>

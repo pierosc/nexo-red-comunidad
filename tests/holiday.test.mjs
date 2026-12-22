@@ -94,7 +94,7 @@ test("fuera de temporada, editar un perfil no valida ni sobrescribe el enlace de
   }
   assert.equal(christmasProfileValue(true, ""), null);
   assert.equal(christmasProfileValue(true, "abeto.app/a/nuevo1"), "https://abeto.app/a/nuevo1");
-  assert.throws(() => christmasProfileValue(true, "enlace inválido"), /enlace válido/);
+  assert.throws(() => christmasProfileValue(true, "enlace inválido"), /6 caracteres del código del árbol/);
 });
 
 test("omitir permite volver a mostrar el aviso sin escribir en Neon", async (t) => {
