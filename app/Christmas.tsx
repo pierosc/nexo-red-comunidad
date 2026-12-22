@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Eye, EyeOff, LockKeyhole, Pencil, Plus, TreePine, X } from "lucide-react";
 import {
-  abetoTreeCode, christmasUrl, christmasUrlError, hasTreeAccess, readTreeAccess,
+  abetoTreeCode, christmasUrlError, hasTreeAccess, readTreeAccess,
   saveChristmasChoice, shouldPromptForChristmas, treeInputUrl,
 } from "./holiday";
 import type { NexoClient } from "./neon";
@@ -93,62 +93,31 @@ function ChristmasDialog({ title, children, onDismiss, busy = false }: {
   );
 }
 
-function ChristmasPreview({ name, url, onClose, onManage }: { name: string; url: string; onClose: () => void; onManage?: () => void }) {
-  const [copyState, setCopyState] = useState("Copiar enlace");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopyState("Copiado");
-    } catch {
-      setCopyState("Copia el enlace manualmente");
-    }
-  }
-  return (
-    <ChristmasDialog title="Enlace de Navidad" onDismiss={onClose}>
-      <p>{name} compartió este enlace con la comunidad.</p>
-      <div className="christmas-address">{url}</div>
-      {onManage && (
-        <button className="christmas-manage" type="button" onClick={() => { onClose(); onManage(); }}>
-          <LockKeyhole size={15} aria-hidden="true" /> Gestionar mi árbol y mis códigos
-        </button>
-      )}
-      <div className="christmas-actions">
-        <button type="button" onClick={copy} aria-live="polite">
-          {copyState === "Copiado" ? <Check size={16} /> : <Copy size={16} />}{copyState}
-        </button>
-        <a href={url} target="_blank" rel="noopener noreferrer ugc" className="christmas-primary">
-          Abrir enlace <ArrowUpRight size={17} />
-        </a>
-      </div>
-    </ChristmasDialog>
-  );
-}
-
 export function ProfileName({ as: Heading, name, link, onAdd }: {
   as: "h1" | "h2";
   name: string;
   link?: string | null;
   onAdd?: () => void;
 }) {
-  const [preview, setPreview] = useState(false);
   const enabled = useChristmas();
   if (!enabled) return <Heading>{name}</Heading>;
-  const url = christmasUrl(link);
-  const label = url ? "Ver enlace de Navidad de " + name : "Añadir mi enlace de Navidad";
+  const url = treeInputUrl(link);
+  const label = url ? `Dejarle un regalo a ${name} en ${new URL(url).hostname} (nueva pestaña)` : "Añadir mi enlace de Navidad";
   return (
-    <>
-      <header className="profile-name">
-        <Heading>{name}</Heading>
-        {(url || onAdd) && (
-          <button type="button" className="christmas-button" aria-label={label} title={label} aria-haspopup="dialog"
-            onClick={url ? () => setPreview(true) : onAdd}>
-            <Tree />
-            {!url && <Plus size={15} strokeWidth={3} />}
-          </button>
-        )}
-      </header>
-      {url && preview && <ChristmasPreview name={name} url={url} onClose={() => setPreview(false)} onManage={onAdd} />}
-    </>
+    <header className="profile-name">
+      <Heading>{name}</Heading>
+      {url ? (
+        <a className="christmas-button" href={url} target="_blank" rel="noopener noreferrer ugc"
+          aria-label={label} title={label}>
+          <Tree />
+        </a>
+      ) : onAdd && (
+        <button type="button" className="christmas-button" aria-label={label} title={label} aria-haspopup="dialog" onClick={onAdd}>
+          <Tree />
+          <Plus size={15} strokeWidth={3} />
+        </button>
+      )}
+    </header>
   );
 }
 

@@ -16,6 +16,8 @@ Nexo es una red privada construida con React, Clerk y Neon. Cada persona puede i
 
 ## Códigos de Abeto
 
+El regalo en un avatar indica que esa persona compartió un enlace de Navidad. Abre su perfil y pulsa el árbol junto al nombre para ir directamente al enlace en una pestaña nueva.
+
 El código del árbol genera el enlace que aparece en tu perfil. También puedes pegarlo en el campo público del editor. El código de acceso va únicamente en **Navidad → Código de acceso**. Para abrir tu árbol, consulta o copia el código privado y usa **Entrar a mi árbol**. Abeto te pedirá ambos códigos. Conserva una copia privada, ya que Nexo solo valida el formato.
 
 La [migración 002](neon/migrations/002_abeto_access.sql) guarda el acceso cifrado con pgcrypto en un esquema privado. La clave se genera en esa misma base de datos. Los administradores con privilegios de propietario de la base pueden descifrarlo. Los miembros de Nexo solo pueden consultar sus propios códigos. El cliente pide el secreto únicamente al pulsar mostrar o copiar. Nunca se incluye en el enlace, el perfil ni el almacenamiento local.

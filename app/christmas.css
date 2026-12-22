@@ -176,6 +176,39 @@
   .christmas-season .christmas-actions { flex-direction: column-reverse; align-items: stretch; gap: 3px; }
 }
 
+/* Deja espacio para «Abrir chat» y la insignia de la primera fila al hacer zoom. */
+.cohort-members-grid:has(.avatar-with-gift) { margin-top: 56px; }
+.avatar.avatar-with-gift {
+  position: relative;
+  overflow: visible;
+}
+/* El recorte circular se aplica solo al retrato, incluso si la foto tiene zoom. */
+.avatar-with-gift .avatar-portrait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.avatar-with-gift .avatar-gift {
+  position: absolute;
+  top: 12%;
+  right: 12%;
+  transform: translate(50%, -50%);
+  width: clamp(17px, 52%, 26px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 2px;
+  color: #fff9e9;
+  background: linear-gradient(#d74040, #ad2134);
+  border: 1.5px solid #ffdc8f;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #08172480;
+  pointer-events: none;
+}
+
 .profile-name {
   display: flex;
   align-items: center;
@@ -352,19 +385,12 @@ header.profile-name :is(h1, h2) {
 }
 .theme-dark .abeto-link { color: #84e1ba; }
 .abeto-link:hover { text-decoration-thickness: 2px; }
-.christmas-address, .christmas-input {
+.christmas-input {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 9px;
   padding: 12px 14px;
   color: var(--ink);
-}
-.christmas-address {
-  max-height: 130px;
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  user-select: all;
 }
 .christmas-input, .christmas-choice {
   display: flex;
@@ -445,7 +471,7 @@ header.profile-name :is(h1, h2) {
 .tree-saved-access code { white-space: nowrap; }
 .tree-private .christmas-input { padding: 0 4px 0 0; gap: 0; }
 .tree-private .christmas-input input { height: 42px; padding-left: 12px; }
-.tree-private button, .christmas-manage {
+.tree-private button {
   background: transparent;
   cursor: pointer;
   color: var(--ink-soft);
@@ -459,13 +485,12 @@ header.profile-name :is(h1, h2) {
   border-radius: 7px;
   min-height: 34px;
 }
-.tree-private button:enabled:hover, .christmas-manage:hover { background: var(--sage-pale); }
+.tree-private button:enabled:hover { background: var(--sage-pale); }
 .tree-private .christmas-input button, .tree-saved-access button { min-width: 38px; min-height: 38px; }
 .tree-private-actions { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .tree-private-actions button { padding-inline: 2px; font-size: 12px; }
 .tree-private small:empty { display: none; }
 .tree-private .tree-login { padding-top: 9px; margin-top: 9px; border-top: 1px solid var(--line); }
-.christmas-manage { width: 100%; margin-top: 12px; border: 1px solid var(--line); }
 @media (max-height: 690px) {
   .christmas-dialog:has(.tree-public) .christmas-sky { height: 61px; }
   .christmas-dialog:has(.tree-public) .christmas-sky .christmas-tree { width: 49px; left: calc(50% - 30px); }

@@ -12,7 +12,7 @@ import { startMessagePolling } from "./messagePolling";
 import { PeopleSearch } from "./PeopleSearch";
 import { matchesProfile } from "./profileSearch";
 import { ChristmasField, ChristmasNavButton, ChristmasPrompt, ChristmasSeason, ProfileName, useChristmas } from "./Christmas";
-import { christmasProfileValue } from "./holiday";
+import { christmasProfileValue, treeInputUrl } from "./holiday";
 import {
   createNexoClient,
   loadMessages,
@@ -36,6 +36,7 @@ import {
   ChevronRight,
   CircleUserRound,
   Eye,
+  Gift,
   Home,
   Heart,
   Image as ImageIcon,
@@ -451,7 +452,12 @@ function formatBirthDate(value: string | null) {
   }).format(new Date(`${value}T00:00:00Z`));
 }
 
-function Avatar({ profile, size = "medium" }: { profile: Profile; size?: "small" | "medium" | "large" | "hero" }) {
+function Avatar({ profile, size = "medium", showGift = false }: {
+  profile: Profile;
+  size?: "small" | "medium" | "large" | "hero";
+  showGift?: boolean;
+}) {
+  const hasGift = useChristmas() && showGift && Boolean(treeInputUrl(profile.christmas_url));
   const photoUrl = normalizePhotoUrl(profile.photo_url);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const photoPositionX = clampPhotoValue(profile.photo_position_x, 0, 100, 50);
@@ -461,15 +467,20 @@ function Avatar({ profile, size = "medium" }: { profile: Profile; size?: "small"
     transform: `scale(${clampPhotoValue(profile.photo_zoom, 1, 2, 1)})`,
     transformOrigin: `${photoPositionX}% ${photoPositionY}%`,
   };
+  const portrait = photoUrl && failedUrl !== photoUrl ? (
+    // Profile photos are user-provided remote URLs, so a fixed image loader is not available.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={photoUrl} alt="" style={photoStyle} onError={() => setFailedUrl(photoUrl)} />
+  ) : <span>{initials(profile.full_name)}</span>;
   return (
-    <div className={`avatar avatar-${size}`} aria-label={`Foto de ${profile.full_name}`}>
-      {photoUrl && failedUrl !== photoUrl ? (
-        // Profile photos are user-provided remote URLs, so a fixed image loader is not available.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photoUrl} alt="" style={photoStyle} onError={() => setFailedUrl(photoUrl)} />
-      ) : (
-        <span>{initials(profile.full_name)}</span>
-      )}
+    <div className={`avatar avatar-${size}${hasGift ? " avatar-with-gift" : ""}`} role="img"
+      aria-label={`Foto de ${profile.full_name}${hasGift ? ", tiene enlace de Navidad" : ""}`}>
+      {hasGift ? (
+        <>
+          <div className="avatar-portrait">{portrait}</div>
+          <Gift className="avatar-gift" aria-hidden="true" strokeWidth={2.4} />
+        </>
+      ) : portrait}
     </div>
   );
 }
@@ -1237,7 +1248,7 @@ function Workspace({
             onChange={setQuery}
             onOpen={setSelected}
             onShowAll={() => { setCohort("Todas"); navigate("directory"); }}
-            renderAvatar={(person) => <Avatar profile={person} size="small" />}
+            renderAvatar={(person) => <Avatar profile={person} size="small" showGift />}
           />
           <div className="topbar-actions">
             {config.christmasEnabled && (
@@ -1619,7 +1630,7 @@ function Dashboard({ profile, profiles, relationships, loading, onOpen, onDirect
         <div>
           <span className="page-kicker">{now.toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" })}</span>
           <h1>{christmasEnabled ? "Feliz Navidad" : "Hola"}, {firstName(profile.full_name)} <span>✦</span></h1>
-          <p>{christmasEnabled ? "Busca el árbol junto al nombre de cada persona para ver su enlace de Navidad." : "Hay nuevas historias esperando ser descubiertas en tu comunidad."}</p>
+          <p>{christmasEnabled ? "Busca los avatares con regalo. Abre el perfil y pulsa el árbol junto al nombre para dejar el tuyo." : "Hay nuevas historias esperando ser descubiertas en tu comunidad."}</p>
         </div>
         <button className="secondary-button" type="button" onClick={onDirectory}>Explorar directorio <ArrowUpRight size={17} /></button>
       </div>
@@ -1641,12 +1652,12 @@ function Dashboard({ profile, profiles, relationships, loading, onOpen, onDirect
         <div className="section-card connection-summary">
           <div className="section-heading"><div><span className="section-label">TU NEXO</span><h2>Tu conexión</h2></div><button type="button" onClick={onConnections}><ArrowUpRight size={17} /></button></div>
           <div className="connection-portrait">
-            {mentor && <button className="connection-person mentor-person" onClick={() => onOpen(mentor)}><Avatar profile={mentor} size="medium" /><span>{firstName(mentor.full_name)}</span><small>Te enroló</small></button>}
+            {mentor && <button className="connection-person mentor-person" onClick={() => onOpen(mentor)}><Avatar profile={mentor} size="medium" showGift /><span>{firstName(mentor.full_name)}</span><small>Te enroló</small></button>}
             <div className="vertical-link top-link" />
-            <button className="connection-person self-person" onClick={() => onOpen(profile)}><Avatar profile={profile} size="large" /><span>Tú</span></button>
+            <button className="connection-person self-person" onClick={() => onOpen(profile)}><Avatar profile={profile} size="large" showGift /><span>Tú</span></button>
             <div className="branch-link" />
             <div className="enrolled-row">
-              {enrolled.slice(0, 3).map((person) => <button key={person.id} className="connection-person" onClick={() => onOpen(person)}><Avatar profile={person} size="small" /><span>{firstName(person.full_name)}</span></button>)}
+              {enrolled.slice(0, 3).map((person) => <button key={person.id} className="connection-person" onClick={() => onOpen(person)}><Avatar profile={person} size="small" showGift /><span>{firstName(person.full_name)}</span></button>)}
             </div>
           </div>
           <button className="text-button" type="button" onClick={onConnections}>Ver mapa completo <ArrowRight size={15} /></button>
@@ -1659,7 +1670,7 @@ function Dashboard({ profile, profiles, relationships, loading, onOpen, onDirect
 function ProfileCard({ profile, onClick }: { profile: Profile; onClick: () => void }) {
   return (
     <button className="profile-card" type="button" onClick={onClick}>
-      <Avatar profile={profile} size="large" />
+      <Avatar profile={profile} size="large" showGift />
       <div className="profile-card-copy"><span className="cohort-pill">{profile.cohort.replace("Promoción ", "PROM. ")}</span><h3>{profile.full_name}</h3><p>{profile.profession ?? "Miembro de la comunidad"}</p>{profile.city && <small><MapPin size={13} /> {profile.city}, {profile.country}</small>}</div>
       <span className="card-arrow"><ArrowUpRight size={16} /></span>
     </button>
@@ -1881,7 +1892,7 @@ function LivingNode({ point, onOpen }: { point: NetworkPoint; onOpen: (profile: 
       onClick={() => onOpen(point.profile)}
     >
       <span className="node-aura"><i /><i /><i /></span>
-      <Avatar profile={point.profile} size={point.relation === "self" ? "hero" : "large"} />
+      <Avatar profile={point.profile} size={point.relation === "self" ? "hero" : "large"} showGift />
       <span className="living-node-relation">{point.label?.toUpperCase() || networkRelationLabel(point.relation)}</span>
       <strong>{point.profile.full_name}</strong>
       <small>{point.profile.profession ?? point.profile.cohort}</small>
@@ -2291,7 +2302,7 @@ function CohortGalaxy({
                       onBlur={() => setHoveredProfileId(null)}
                       onClick={() => onOpen(member)}
                     >
-                      <Avatar profile={member} size="small" />
+                      <Avatar profile={member} size="small" showGift />
                       <span>{firstName(member.full_name)}</span>
                     </button>
                   ))}
@@ -2571,7 +2582,7 @@ function AccountDeletionDialog({ onClose, onConfirm }: { onClose: () => void; on
 }
 
 function ConnectionListItem({ label, profile, onClick }: { label: string; profile: Profile; onClick: () => void }) {
-  return <button className="connection-list-item" onClick={onClick}><Avatar profile={profile} size="small" /><div><span>{label}</span><strong>{profile.full_name}</strong></div><ChevronRight size={17} /></button>;
+  return <button className="connection-list-item" onClick={onClick}><Avatar profile={profile} size="small" showGift /><div><span>{label}</span><strong>{profile.full_name}</strong></div><ChevronRight size={17} /></button>;
 }
 
 function ProfilePanel({ profile, profiles, relationships, isOwn, onClose, onOpen, onEdit, onAddChristmas }: { profile: Profile; profiles: Profile[]; relationships: ProfileRelationship[]; isOwn: boolean; onClose: () => void; onOpen: (profile: Profile) => void; onEdit: () => void; onAddChristmas: () => void }) {
