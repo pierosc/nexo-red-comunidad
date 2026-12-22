@@ -19,8 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_NEON_DATA_API_URL: ${{ vars.VITE_NEON_DATA_API_URL || 'https://ep-empty-glitter-b6trksw6.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +30,11 @@ jobs:
         with:
           enablement: true
       - run: npm ci
+      - run: npm run test:client
+      - name: Verificar configuración pública
+        run: |
+          test -n "$VITE_CLERK_PUBLISHABLE_KEY"
+          [[ "$VITE_NEON_DATA_API_URL" == https://*/rest/v1 ]]
       - run: npm run build:pages
       - uses: actions/upload-pages-artifact@v3
         with:

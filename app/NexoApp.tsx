@@ -8,7 +8,15 @@ import {
   useAuth,
   useUser,
 } from "@clerk/react";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { startMessagePolling } from "./messagePolling";
+import {
+  createNexoClient,
+  loadMessages,
+  mergeMessages,
+  type CommunityChannelType,
+  type CommunityMessage,
+  type NexoClient,
+} from "./neon";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -301,8 +309,7 @@ type ProfileDraft = Pick<
 
 export type NexoConfig = {
   clerkPublishableKey: string;
-  supabaseUrl: string;
-  supabasePublishableKey: string;
+  neonDataApiUrl: string;
   appUrl?: string;
 };
 
@@ -573,37 +580,25 @@ function CoverMedia({ profile }: { profile: Profile }) {
   );
 }
 
-function createSupabase(config: NexoConfig, getToken: () => Promise<string | null>): SupabaseClient | null {
-  if (!config.supabaseUrl || !config.supabasePublishableKey) return null;
-  return createClient(config.supabaseUrl, config.supabasePublishableKey, {
-    accessToken: async () => getToken(),
-  });
-}
-
 function isExampleProfile(profile: Profile) {
   return profile.clerk_user_id.startsWith("demo_");
 }
 
-function useProfiles(userId: string, config: NexoConfig, getToken?: () => Promise<string | null>) {
-  const live = Boolean(config.supabaseUrl && config.supabasePublishableKey && getToken);
+function useProfiles(userId: string, dataApiUrl: string, getToken: () => Promise<string | null>) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [relationships, setRelationships] = useState<ProfileRelationship[]>([]);
-  const [loading, setLoading] = useState(live);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const client = useMemo(
-    () => (getToken ? createSupabase(config, getToken) : null),
-    [config, getToken],
-  );
+  const client = useMemo(() => createNexoClient(dataApiUrl, getToken), [dataApiUrl, getToken]);
 
   const refresh = useCallback(async () => {
-    if (!client) return;
     setLoading(true);
     const { data, error: queryError } = await client
       .from("profiles")
       .select("*")
       .order("created_at", { ascending: false });
     if (queryError) {
-      setError("No pudimos cargar el directorio. Revisa la conexión con Supabase.");
+      setError("No pudimos cargar el directorio. Comprueba tu conexión e inténtalo de nuevo.");
     } else if (data) {
       setProfiles((data as Profile[]).filter((profile) => !isExampleProfile(profile)));
       const { data: relationshipData, error: relationshipError } = await client
@@ -661,24 +656,14 @@ function useProfiles(userId: string, config: NexoConfig, getToken?: () => Promis
         updated_at: now,
       };
 
-      if (client) {
-        const { data, error: saveError } = await client
-          .from("profiles")
-          .upsert(record, { onConflict: "clerk_user_id" })
-          .select()
-          .single();
-        if (saveError) throw saveError;
-        await refresh();
-        return data as Profile;
-      }
-
-      setProfiles((previous) => {
-        const exists = previous.some((profile) => profile.clerk_user_id === userId);
-        return exists
-          ? previous.map((profile) => (profile.clerk_user_id === userId ? record : profile))
-          : [record, ...previous];
-      });
-      return record;
+      const { data, error: saveError } = await client
+        .from("profiles")
+        .upsert(record, { onConflict: "clerk_user_id" })
+        .select()
+        .single();
+      if (saveError) throw saveError;
+      await refresh();
+      return data as Profile;
     },
     [client, refresh, userId],
   );
@@ -689,21 +674,12 @@ function useProfiles(userId: string, config: NexoConfig, getToken?: () => Promis
         throw new Error("La conexión seleccionada no es válida.");
       }
 
-      if (client) {
-        const { error: connectionError } = await client.rpc("set_enrollment_connection", {
-          p_enroller_id: enrollerId,
-          p_enrollee_id: enrolleeId,
-        });
-        if (connectionError) throw connectionError;
-        await refresh();
-        return;
-      }
-
-      setProfiles((previous) => previous.map((candidate) => (
-        candidate.id === enrolleeId
-          ? { ...candidate, enrolled_by_id: enrollerId, updated_at: new Date().toISOString() }
-          : candidate
-      )));
+      const { error: connectionError } = await client.rpc("set_enrollment_connection", {
+        p_enroller_id: enrollerId,
+        p_enrollee_id: enrolleeId,
+      });
+      if (connectionError) throw connectionError;
+      await refresh();
     },
     [client, refresh],
   );
@@ -718,54 +694,27 @@ function useProfiles(userId: string, config: NexoConfig, getToken?: () => Promis
         throw new Error("Escribe un nombre válido para la relación.");
       }
 
-      if (client) {
-        const { error: relationshipError } = await client.rpc("set_profile_relationship", {
-          p_related_profile_id: relatedProfileId,
-          p_relationship_type: relationshipType,
-          p_custom_label: normalizedLabel,
-        });
-        if (relationshipError) throw relationshipError;
-        await refresh();
-        return;
-      }
-
-      const now = new Date().toISOString();
-      setRelationships((previous) => {
-        const existing = previous.find((relationship) => (
-          (relationship.profile_id === profileId && relationship.related_profile_id === relatedProfileId)
-          || (relationship.profile_id === relatedProfileId && relationship.related_profile_id === profileId)
-        ));
-        if (existing) {
-          return previous.map((relationship) => relationship.id === existing.id
-            ? { ...relationship, profile_id: profileId, related_profile_id: relatedProfileId, relationship_type: relationshipType, custom_label: normalizedLabel, updated_at: now }
-            : relationship);
-        }
-        return [...previous, {
-          id: crypto.randomUUID(),
-          profile_id: profileId,
-          related_profile_id: relatedProfileId,
-          relationship_type: relationshipType,
-          custom_label: normalizedLabel,
-          created_at: now,
-          updated_at: now,
-        }];
+      const { error: relationshipError } = await client.rpc("set_profile_relationship", {
+        p_related_profile_id: relatedProfileId,
+        p_relationship_type: relationshipType,
+        p_custom_label: normalizedLabel,
       });
+      if (relationshipError) throw relationshipError;
+      await refresh();
     },
     [client, refresh],
   );
 
   const deleteProfile = useCallback(async () => {
-    if (client) {
-      const { error: deleteError } = await client
-        .from("profiles")
-        .delete()
-        .eq("clerk_user_id", userId);
-      if (deleteError) throw deleteError;
-    }
+    const { error: deleteError } = await client
+      .from("profiles")
+      .delete()
+      .eq("clerk_user_id", userId);
+    if (deleteError) throw deleteError;
     setProfiles((previous) => previous.filter((profile) => profile.clerk_user_id !== userId));
   }, [client, userId]);
 
-  return { profiles, relationships, loading, error, live, client, saveProfile, saveConnection, saveRelationship, deleteProfile };
+  return { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile };
 }
 
 function communityChannelKey(type: CommunityChannelType, label: string) {
@@ -776,70 +725,46 @@ function communityChannelId(channel: Pick<CommunityChannel, "type" | "key">) {
   return `${channel.type}:${channel.key}`;
 }
 
-function mergeCommunityMessage(messages: CommunityMessage[], message: CommunityMessage) {
-  const next = messages.some((candidate) => candidate.id === message.id)
-    ? messages.map((candidate) => candidate.id === message.id ? message : candidate)
-    : [...messages, message];
-  return next
-    .sort((first, second) => first.created_at.localeCompare(second.created_at))
-    .slice(-600);
-}
-
-function useCommunityMessages(client: SupabaseClient | null, profile: Profile | undefined) {
+function useCommunityMessages(client: NexoClient, profile: Profile | undefined) {
   const profileId = profile?.id;
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
   const [reads, setReads] = useState<CommunityChannelRead[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    if (!client || !profileId) {
-      setMessages([]);
-      setReads([]);
-      return;
-    }
-    setLoading(true);
-    const [messageResult, readResult] = await Promise.all([
-      client
-        .from("community_messages")
-        .select("id, channel_type, channel_key, author_profile_id, body, created_at")
-        .order("created_at", { ascending: false })
-        .limit(600),
-      client
-        .from("community_channel_reads")
-        .select("profile_id, channel_type, channel_key, last_read_at")
-        .eq("profile_id", profileId),
-    ]);
-
-    if (messageResult.error || readResult.error) {
-      setError("Las conversaciones todavía no están disponibles. Intenta nuevamente en un momento.");
-    } else {
-      setMessages(((messageResult.data as CommunityMessage[] | null) ?? []).reverse());
-      setReads((readResult.data as CommunityChannelRead[] | null) ?? []);
+  useEffect(() => {
+    if (!profileId) return;
+    let initialized = false;
+    let since: string | undefined;
+    return startMessagePolling(async (signal) => {
+      if (!initialized) setLoading(true);
+      const [messageResult, readResult] = await Promise.all([
+        loadMessages(client, signal, since),
+        initialized ? null : client
+          .from("community_channel_reads")
+          .select("profile_id, channel_type, channel_key, last_read_at")
+          .eq("profile_id", profileId)
+          .abortSignal(signal),
+      ]);
+      if (signal.aborted) return;
+      setLoading(false);
+      if (messageResult.error || readResult?.error) {
+        setError("Las conversaciones todavía no están disponibles. Volveremos a intentarlo.");
+        return;
+      }
+      const incoming = messageResult.data as CommunityMessage[];
+      if (incoming.length) {
+        since = incoming[0].created_at;
+        setMessages((current) => mergeMessages(current, incoming));
+      }
+      if (readResult) setReads(readResult.data as CommunityChannelRead[]);
+      initialized = true;
       setError(null);
-    }
-    setLoading(false);
-  }, [client, profileId]);
-
-  useEffect(() => {
-    queueMicrotask(() => void refresh());
-  }, [refresh]);
-
-  useEffect(() => {
-    if (!client || !profileId) return;
-    const realtime = client
-      .channel(`community-messages-${profileId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "community_messages" },
-        (payload) => setMessages((current) => mergeCommunityMessage(current, payload.new as CommunityMessage)),
-      )
-      .subscribe();
-    return () => { void client.removeChannel(realtime); };
+    });
   }, [client, profileId]);
 
   const markRead = useCallback(async (channel: CommunityChannel) => {
-    if (!client || !profileId) return;
+    if (!profileId) return;
     const readAt = new Date().toISOString();
     const nextRead: CommunityChannelRead = {
       profile_id: profileId,
@@ -871,7 +796,7 @@ function useCommunityMessages(client: SupabaseClient | null, profile: Profile | 
   }, [client, profileId]);
 
   const postMessage = useCallback(async (channel: CommunityChannel, body: string) => {
-    if (!client || !profileId) throw new Error("Las conversaciones requieren una conexión activa.");
+    if (!profileId) throw new Error("Las conversaciones requieren un perfil activo.");
     const normalizedBody = body.trim();
     if (!normalizedBody || normalizedBody.length > 1000) throw new Error("Escribe un mensaje de hasta 1000 caracteres.");
     const { data, error: postError } = await client.rpc("post_community_message", {
@@ -880,7 +805,8 @@ function useCommunityMessages(client: SupabaseClient | null, profile: Profile | 
       p_body: normalizedBody,
     });
     if (postError) throw postError;
-    if (data) setMessages((current) => mergeCommunityMessage(current, data as CommunityMessage));
+    const sent = Array.isArray(data) ? data[0] : data;
+    if (sent) setMessages((current) => mergeMessages(current, [sent as CommunityMessage]));
     await markRead(channel);
   }, [client, markRead, profileId]);
 
@@ -923,7 +849,7 @@ function useCommunityMessages(client: SupabaseClient | null, profile: Profile | 
     return Array.from(grouped.values()).sort((first, second) => second.latest.created_at.localeCompare(first.latest.created_at));
   }, [membershipChannels, messages, profileId, reads]);
 
-  return { messages, notifications, loading, error, markRead, postMessage, refresh };
+  return { messages, notifications, loading, error, markRead, postMessage };
 }
 
 export default function NexoApp({ config }: { config: NexoConfig }) {
@@ -940,7 +866,7 @@ export default function NexoApp({ config }: { config: NexoConfig }) {
           signUpFallbackRedirectUrl={authRedirectUrl}
           afterSignOutUrl={authRedirectUrl}
           appearance={{
-            variables: { colorPrimary: "#e36b52", colorText: "#182b3a", borderRadius: "0.65rem" },
+            variables: { colorPrimary: "#e36b52", colorForeground: "#182b3a", borderRadius: "0.65rem" },
           }}
         >
           <ClerkExperience config={config} />
@@ -973,8 +899,19 @@ function ClerkExperience({ config }: { config: NexoConfig }) {
     );
   }
 
+  if (!config.neonDataApiUrl) {
+    return (
+      <main className="loading-screen">
+        <Brand />
+        <p role="alert">El directorio todavía no está configurado. Contacta con el administrador de Nexo.</p>
+        <UserButton />
+      </main>
+    );
+  }
+
   return (
     <Workspace
+      key={userId}
       userId={userId}
       userName={user?.fullName ?? user?.firstName ?? "Miembro"}
       userImage={user?.imageUrl}
@@ -1116,12 +1053,12 @@ function Workspace({
   userId: string;
   userName: string;
   userImage?: string;
-  getToken?: () => Promise<string | null>;
+  getToken: () => Promise<string | null>;
   config: NexoConfig;
   accountControl: React.ReactNode;
   onDeleteAccount?: () => Promise<void>;
 }) {
-  const { profiles, relationships, loading, error, live, client, saveProfile, saveConnection, saveRelationship, deleteProfile } = useProfiles(userId, config, getToken);
+  const { profiles, relationships, loading, error, refresh, client, saveProfile, saveConnection, saveRelationship, deleteProfile } = useProfiles(userId, config.neonDataApiUrl, getToken);
   const [view, setView] = useState<View>("home");
   const [query, setQuery] = useState("");
   const [cohort, setCohort] = useState("Todas");
@@ -1180,7 +1117,6 @@ function Workspace({
     updated_at: "",
   };
 
-  const shouldOnboard = live && !loading && !currentProfile;
   const removeAccount = async () => {
     if (!onDeleteAccount) return;
     await deleteProfile();
@@ -1208,9 +1144,20 @@ function Workspace({
     if (next === "profile") setSelected(null);
   };
 
-  if (live && loading) return <LoadingScreen />;
+  if (loading) return <LoadingScreen />;
 
-  if (shouldOnboard) {
+  if (error && !currentProfile) {
+    return (
+      <main className="loading-screen">
+        <Brand />
+        <p role="alert">{error}</p>
+        <button className="primary-button" type="button" onClick={() => void refresh()}>Reintentar</button>
+        {accountControl}
+      </main>
+    );
+  }
+
+  if (!currentProfile) {
     return (
       <ProfileOnboarding
         profile={displayProfile}
@@ -1237,7 +1184,7 @@ function Workspace({
           <NavButton icon={<UserRoundPen />} label="Mi perfil" active={view === "profile"} onClick={() => navigate("profile")} />
         </nav>
         <div className="sidebar-footer">
-          <span className="sidebar-status"><span className={`status-dot ${live ? "status-live" : ""}`} />{live ? "Conectado" : "Sin conexión"}</span>
+          <span className="sidebar-status"><span className={`status-dot ${error ? "" : "status-live"}`} />{error ? "Sin conexión" : "Conectado"}</span>
           <button className="app-version" type="button" onClick={revealValEasterEgg} aria-label="Créditos de Nexo" title="Créditos">v{APP_VERSION}</button>
         </div>
       </aside>
@@ -1695,22 +1642,11 @@ type NetworkEdge = {
   tone: "primary" | "secondary";
 };
 
-type CommunityChannelType = "cohort" | "hobby";
-
 type CommunityChannel = {
   type: CommunityChannelType;
   key: string;
   label: string;
   memberCount?: number;
-};
-
-type CommunityMessage = {
-  id: string;
-  channel_type: CommunityChannelType;
-  channel_key: string;
-  author_profile_id: string;
-  body: string;
-  created_at: string;
 };
 
 type CommunityChannelRead = {

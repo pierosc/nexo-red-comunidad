@@ -13,8 +13,7 @@ createRoot(root).render(
     <NexoApp
       config={{
         clerkPublishableKey: import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? "",
-        supabaseUrl: import.meta.env.VITE_SUPABASE_URL ?? "",
-        supabasePublishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "",
+        neonDataApiUrl: import.meta.env.VITE_NEON_DATA_API_URL ?? "",
         appUrl: new URL(import.meta.env.BASE_URL, window.location.origin).toString(),
       }}
     />

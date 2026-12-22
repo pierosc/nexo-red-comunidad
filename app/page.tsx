@@ -7,8 +7,7 @@ export default function Home() {
     <NexoApp
       config={{
         clerkPublishableKey: process.env.VITE_CLERK_PUBLISHABLE_KEY ?? "",
-        supabaseUrl: process.env.VITE_SUPABASE_URL ?? "",
-        supabasePublishableKey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "",
+        neonDataApiUrl: process.env.VITE_NEON_DATA_API_URL ?? "",
       }}
     />
   );

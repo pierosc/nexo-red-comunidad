@@ -1,6 +1,6 @@
 # Nexo
 
-Nexo es una red privada de comunidad construida con React, Clerk y Supabase. Cada persona puede iniciar sesión, completar su perfil, indicar su promoción, registrar quién la enroló y explorar las conexiones de los demás miembros.
+Nexo es una red privada construida con React, Clerk y Neon. Cada persona puede iniciar sesión, completar su perfil, indicar su promoción, registrar quién la enroló y explorar las conexiones de los demás miembros.
 
 ## Incluye
 
@@ -9,33 +9,35 @@ Nexo es una red privada de comunidad construida con React, Clerk y Supabase. Cad
 - Perfiles con foto por URL, biografía, profesión, ciudad, país y fecha de nacimiento.
 - Relaciones de enrolamiento, familia, pareja, amistad, promoción, trabajo, mentoría y vínculos personalizados.
 - Hobbies seleccionables y personalizados, con una vista que agrupa a la comunidad por intereses compartidos.
-- Una sola conexión visual por pareja de personas; si también existe enrolamiento, se conserva una única flecha.
-- Edición del perfil propio con datos persistidos en Supabase.
-- Políticas RLS para que todos los miembros autenticados puedan leer perfiles y cada usuario solo pueda modificar el suyo.
-- Directorio limpio: solo muestra perfiles reales guardados en Supabase.
+- Una sola conexión visual por pareja de personas. Si también existe enrolamiento, se conserva una única flecha.
+- Directorio con los perfiles guardados en Neon. Los perfiles de ejemplo con prefijo `demo_` quedan ocultos.
+- Chats por promoción e interés con notificaciones y lecturas privadas. La pestaña visible consulta los mensajes nuevos cada 5 segundos y vuelve a consultarlos al recuperar el foco.
 
-## Configuración
+## Desarrollo local
 
-1. Crea un proyecto en Clerk y otro en Supabase.
-2. En Clerk, usa **Connect with Supabase** para habilitar la integración de autenticación de terceros.
-3. En Supabase, agrega Clerk en **Authentication → Third-Party Auth**.
-4. Ejecuta, en orden, los archivos de `supabase/migrations` en el SQL Editor de Supabase.
-5. Copia `.env.example` como `.env.local` y reemplaza los tres valores.
-6. Ejecuta `npm install` y luego `npm run dev`.
+Usa Node.js 22.13 o posterior. Copia `.env.example` como `.env.local`, completa ambos valores y ejecuta `npm ci` y `npm run dev`.
 
-## Variables
+| Variable pública | Valor |
+| --- | --- |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clave publicable de la instancia de Clerk que gestiona las cuentas. |
+| `VITE_NEON_DATA_API_URL` | URL HTTPS completa de Neon Data API, incluida la ruta `/neondb/rest/v1` si la base se llama `neondb`. |
 
-```env
-VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
-VITE_SUPABASE_URL=https://....supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-```
+Las variables `VITE_` llegan al navegador. Nunca pongas en ellas una contraseña, una clave secreta ni una cadena de conexión de Postgres.
 
-No coloques claves secretas o `service_role` en variables `VITE_`: estos valores llegan al navegador. La seguridad de las escrituras depende de Clerk, los JWT y las políticas RLS incluidas en la migración.
+## Inicializar una base vacía
 
-## Comandos
+1. En Clerk, conserva el identificador `sub` del token de sesión e incluye el campo fijo `"role": "authenticated"`. Si migras datos existentes, mantén la misma instancia de Clerk para conservar los identificadores de los miembros.
+2. Habilita [Neon Data API](https://neon.com/docs/data-api/get-started) para la rama y base deseadas. Elige autenticación externa con la URL de claves públicas de Clerk (`https://<dominio-de-clerk>/.well-known/jwks.json`). Expón únicamente `public` y desactiva los permisos automáticos.
+3. Ejecuta [neon/schema.sql](neon/schema.sql) una sola vez y actualiza la caché del esquema en Neon Data API. El archivo crea las tablas, índices, funciones y [políticas de acceso](https://neon.com/docs/data-api/access-control) sin incluir datos personales.
+4. El cliente obtiene un token de Clerk en cada petición. Las políticas RLS permiten leer el directorio a los miembros y editar el perfil propio. Las funciones de enrolamiento, relaciones, mensajes y lecturas identifican al solicitante mediante `auth.user_id()`.
 
-- `npm run dev`: inicia el proyecto localmente.
-- `npm run build`: genera la versión de producción.
-- `npm test`: compila y verifica la salida principal.
-- `npm run lint`: revisa el código.
+## Comprobación y publicación
+
+- `npm run test:client` comprueba el envío del token y la actualización del chat.
+- `npm test` ejecuta esas pruebas, compila la aplicación y verifica la portada.
+- `npm run lint` revisa el código.
+- `npm run build:pages` genera la versión estática en `dist-pages`.
+
+Los cambios en `master` activan [GitHub Pages](.github/workflows/deploy-pages.yml). El flujo toma la clave de Clerk de las variables del repositorio y permite sobrescribir el endpoint público de Nexo con `VITE_NEON_DATA_API_URL`.
+
+La copia a Neon fue puntual. La versión anterior de ChatGPT Sites conserva Supabase y sus cambios posteriores no se sincronizan con GitHub Pages. Los archivos de `supabase/migrations` documentan el esquema anterior. Antes de volver a esa base, concilia las escrituras recibidas en cada sitio.
